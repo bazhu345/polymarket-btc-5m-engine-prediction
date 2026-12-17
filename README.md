@@ -25,7 +25,7 @@ polymarket-btc-5m-engine/
 ├─ feed.py                  # 行情接入
 ├─ live_exec.py             # 下单执行
 ├─ slot_gate.py             # 时段闸门
-├─ dashboard.py / dashboard.html
+├─ dashboard.py / dashboard.html   # 看板，实时显示交易过程,请激活本地访问地址
 ├─ backtest/                # 回测脚本
 ├─ research/                # 形态画像、归因分析
 ├─ yuce/                    # 预测模型与 regime gate
