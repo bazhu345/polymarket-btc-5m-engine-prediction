@@ -11,6 +11,32 @@
 
 其中有些思路或模块来自 GitHub 上公开的仓库，借鉴并直接使用于这个代码库中。
 
+## 项目结构
+
+```text
+polymarket-btc-5m-engine/
+├─ README.md
+├─ LICENSE                  # MIT 或 Apache-2.0
+├─ .gitignore
+├─ requirements.txt
+├─ engine.py                # 主引擎
+├─ config.py                # 参数定义
+├─ runtime_params.py        # 热改参数边界
+├─ feed.py                  # 行情接入
+├─ live_exec.py             # 下单执行
+├─ slot_gate.py             # 时段闸门
+├─ dashboard.py / dashboard.html
+├─ backtest/                # 回测脚本
+├─ research/                # 形态画像、归因分析
+├─ yuce/                    # 预测模型与 regime gate
+├─ docs/
+│  ├─ STRATEGY.md           # 规则说明
+│  ├─ FINDINGS.md           # 已验证结论（含负期望的）
+│  └─ ARCHITECTURE.md
+└─ data/
+   └─ .gitkeep              # 只留占位，数据不进仓库
+```
+
 ## 项目定位
 
 本项目定位是 **研究工具**：大部分公开结论是负期望的，代码价值在于提供一套可复现的验证方法论，而不是一个可直接盈利的机器人。
