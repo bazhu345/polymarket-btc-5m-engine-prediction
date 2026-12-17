@@ -1,0 +1,77 @@
+版本：V72（GitHub 上传前审核存档）
+生成时间：2026-12-17 16:20:08（Asia/Shanghai）
+来源目录：E:\bazhuAi\bazhuAi（仅读取，未修改线上原文件）
+存档大小：约 42 MB（72 个文件，含本说明）
+
+一、包含内容
+1. 最新代码与程序（项目根目录，共 38 个文件）
+   - 引擎与交易：engine.py、strategy_early_c.py、strategy_early_d.py、live_exec.py、pmclient.py、
+     run.py、deploy_restart.py、watchdog_dashboard.py 等
+   - 看板：dashboard.py、dashboard.html、fair_dashboard.py、generate_fair_report.py
+   - 行情与预测：feed.py、btc_feed.py、forecast.py、slot_gate.py、slot_gate_coef.py、
+     fair.py、fair_calib.py
+   - 配置与参数：config.py、runtime_params.py、requirements.txt
+   - 网络访问：外部接口全部直连调用（Polymarket REST/WebSocket/SDK、Binance 行情/预测）
+   - 运维/回测/测试脚本：switch_live.ps1、switch_paper.ps1、_run_dry.ps1、backtest*.py、
+     replay_nov.py、rule_backtest.py、mc_v2.py、test_*.py 等
+2. yuce 预测程序与模型（7 个文件）
+   - 5_live_inference.py、run_yuce.py、README-yuce.md
+   - model_output_xgb_v4/（gate_config.json、model_sniper_v4.json、keep_idx.pkl、scaler_regression_v4.pkl）
+3. 近 24 小时预测结果 CSV（yuce/live_test_results/，8 个文件）
+   - 仅保留文件修改时间在 24 小时内者，并按 wall_clock 过滤到 24 小时窗口
+4. 数据（data/，17 个文件，仅 24 小时内）
+   - 时间窗口：2026-12-16 16:20:08 ~ 2026-12-17 16:20:08
+   - 行情/预测 JSONL 按每条记录 ts 过滤到该窗口：
+     bazhuai_live_20261216_16.jsonl、bazhuai_live_20261217_00.jsonl、
+     bazhuai_live_20261217_08.jsonl、bazhuai_live_20261217_16.jsonl、
+     btc_ticks_20261216.jsonl、btc_ticks_20261217.jsonl、
+     yuce_preds_20261216.jsonl、yuce_preds_20261217.jsonl
+   - btc_feed.log 按行时间戳过滤到 24 小时窗口（45 行）
+   - 当前状态快照（修改时间在 24 小时内）：runtime_params.json、dryx_risk_live.json、
+     live_orders.json、manual_ack.json、reverse_block.json、yuce_live.json、yuce_stats.json、
+     fair_report_20261216.txt
+
+二、敏感信息处理
+- .secrets/magic.example.json 为占位模板（非真实值），仓库通过 .gitignore 忽略真实
+  .secrets/magic.json；首次运行前复制模板并填写真实值：
+  cp .secrets/magic.example.json .secrets/magic.json
+  - private_key → <请填写钱包私钥 private_key（0x...）>
+  - address     → <请填写钱包地址 address（0x...）>
+  - proxy       → <请填写 Polymarket proxy 钱包地址（0x...）>
+    （此字段为 Polymarket 钱包代理地址，不是网络代理）
+  占位值含 "<"，现有 live_ready 校验会拒绝模板直接实盘运行。
+- 已全量扫描存档文本文件：
+  - 真实 private_key / address / proxy 值出现次数：0
+  - password / api_key / secret 等硬编码关键字命中：0
+  - data 中的 0x 64 位十六进制均为公开订单号（order_id 字段），非私钥
+- 未包含任何真实密钥文件副本；源目录 .secrets/magic.json 未被修改。
+
+三、未包含/已排除
+- versions/（历史版本存档，包括 V71）与本次 V72 本身
+- .trae/（本机代理技能配置）
+- __pycache__/、*.pyc、*.tmp、*.pid
+- 项目根目录大型运行日志（run_live_console.log、run_live_engine.log 等）
+- yuce/run_yuce_console.log 等控制台日志
+- data/ 中修改时间早于 24 小时的数据与状态文件（严格按要求只截取 24 小时内）
+- yuce/live_test_results 中修改时间早于 24 小时的 CSV
+
+四、校验结果
+- Python 文件 AST 语法检查：35 个文件全部通过
+- JSON 文件解析检查：10 个文件全部通过
+- JSONL 均无坏行；每条记录时间戳均在生成时 24 小时窗口内
+- CSV wall_clock 均在 24 小时窗口内
+- 存档总计：72 个文件，约 42 MB
+
+五、V72 审核中调整
+- 已移除全部网络代理选择与代理层代码：删除 proxy_route.py，清理 feed.py、btc_feed.py、
+  pmclient.py、run.py、dashboard.py、yuce/run_yuce.py、yuce/5_live_inference.py 中的
+  代理判断与环境变量设置；config.py 移除 PROXY_URL；requirements.txt 移除 python-socks。
+- 外部接口改为直连：http_get 固定无代理、aiohttp trust_env=False、WebSocket proxy=None、
+  yuce REST 使用 trust_env=False 会话、Polymarket SDK 直接创建客户端调用。
+- data/btc_feed.log 中历史代理标识已清理为 (direct)。
+
+六、审核后下一步建议
+1. 审核代码与数据是否符合预期；
+2. 上传 GitHub 前建议额外添加 .gitignore（忽略 .secrets/magic.json、versions/、data/ 增量数据等），
+   并确认 .secrets/magic.json 仅保留占位模板；
+3. 确认不包含本机绝对路径/服务器地址后，再初始化仓库并推送。

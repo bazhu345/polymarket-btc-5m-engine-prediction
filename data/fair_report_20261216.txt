@@ -1,0 +1,22 @@
+# 公允定价每日报告 生成于 2026-12-16 23:55:02
+
+=== DryX ���ʶ��ۿ���  12-15 23:55 ~ 12-16 23:55  (4 ����־�ļ�) ===
+�ɽ� 85 �� | �̿ڿ��� 72,808 �� | �� p_up 72,383 �� (99.4%) | fair_skip 0 ��
+edge �ֶθ��� 78/85 | p_side ���� 78/85 | �ѽ��� 84/85
+
+--- A. edge �ֲ���P_side - ask - fee��---
+����          ����     ռ��      ʤ��       ��ӯ��                        
+<-2c        34    44%   70.6%    -20.21  ##########
+-2~0c        9    12%   77.8%     +0.46  ###
+0~1c         2     3%  100.0%     +4.10  #
+1~2c         1     1%    0.0%     -4.34  
+2~3c         2     3%  100.0%     +4.19  #
+3~5c         7     9%   50.0%     -4.12  ##
+>=5c        23    29%   52.2%     -2.19  ######
+
+Traceback (most recent call last):
+  File "E:\bazhuAi\bazhuAi\fair_dashboard.py", line 191, in <module>
+    main()
+  File "E:\bazhuAi\bazhuAi\fair_dashboard.py", line 126, in main
+    print(f"edge<0�����ռ�� {ne/len(has_edge)*100:.1f}%  "
+UnicodeEncodeError: 'gbk' codec can't encode character '\u26a0' in position 20: illegal multibyte sequence

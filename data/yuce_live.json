@@ -1,0 +1,1 @@
+{"ok": true, "ts": 1797495269574, "wall_clock": "2026-12-17 16:14:30", "price": 45143.63, "pred_price_5m": 45132.18, "pred_price_150s": 45137.91, "pred_log_return": -0.0002535711391828954, "pred_bps": -2.536, "should_trade": false, "gate_decision": "SKIP", "rejection_reason": "volatility_high", "horizon_s": 300, "buffer_ticks": 44165, "buffer_span_s": 2154.0, "model": "xgb_v4"}

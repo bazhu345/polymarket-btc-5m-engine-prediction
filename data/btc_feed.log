@@ -1,0 +1,45 @@
+2026-12-16 20:05:10,939 WARNING ws error: sent 1011 (internal error) keepalive ping timeout; no close frame received → fallback REST
+2026-12-16 20:05:25,604 WARNING btc rest error: The read operation timed out
+2026-12-16 20:06:12,979 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=http://127.0.0.1:7890)
+2026-12-16 20:06:14,351 INFO ws connected
+2026-12-16 20:17:37,637 WARNING ws error: sent 1011 (internal error) keepalive ping timeout; no close frame received → fallback REST
+2026-12-16 20:19:00,443 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=http://127.0.0.1:7890)
+2026-12-16 20:19:01,016 INFO ws connected
+2026-12-16 22:28:47,487 WARNING ws error: sent 1011 (internal error) keepalive ping timeout; no close frame received → fallback REST
+2026-12-16 22:29:33,174 WARNING btc rest error: The read operation timed out
+2026-12-16 22:29:51,844 WARNING btc rest error: <urlopen error _ssl.c:983: The handshake operation timed out>
+2026-12-16 22:29:55,356 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=http://127.0.0.1:7890)
+2026-12-16 22:29:55,637 INFO ws connected
+2026-12-16 22:30:17,652 WARNING ws error: no close frame received or sent → fallback REST
+2026-12-16 22:31:26,268 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=http://127.0.0.1:7890)
+2026-12-16 22:31:26,489 INFO ws connected
+2026-12-16 22:49:49,932 WARNING ws error: sent 1011 (internal error) keepalive ping timeout; no close frame received → fallback REST
+2026-12-16 22:50:50,905 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=http://127.0.0.1:7890)
+2026-12-16 22:50:52,976 INFO ws connected
+2026-12-16 23:25:36,818 WARNING ws error: sent 1011 (internal error) keepalive ping timeout; no close frame received → fallback REST
+2026-12-16 23:26:38,466 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=http://127.0.0.1:7890)
+2026-12-16 23:26:39,470 INFO ws connected
+2026-12-17 00:16:43,651 WARNING ws error: sent 1011 (internal error) keepalive ping timeout; no close frame received → fallback REST
+2026-12-17 00:16:58,407 WARNING btc rest error: The read operation timed out
+2026-12-17 00:17:23,621 WARNING btc rest error: The read operation timed out
+2026-12-17 00:17:50,066 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=http://127.0.0.1:7890)
+2026-12-17 00:17:50,334 INFO ws connected
+2026-12-17 00:49:13,987 WARNING ws error: sent 1011 (internal error) keepalive ping timeout; no close frame received → fallback REST
+2026-12-17 00:50:15,120 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=http://127.0.0.1:7890)
+2026-12-17 00:50:15,437 INFO ws connected
+2026-12-17 15:23:47,134 WARNING ws error: no close frame received or sent → fallback REST
+2026-12-17 15:24:47,306 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (proxy=direct)
+2026-12-17 15:24:47,623 INFO ws connected
+2026-12-17 15:30:30,369 INFO collector start, ws=wss://data-stream.binance.vision/ws/btcusdt@trade rest=https://data-api.binance.vision/api/v3/aggTrades twap_window=60.0s sample=0.25s
+2026-12-17 15:30:31,109 INFO HTTP Request: GET https://data-api.binance.vision/api/v3/aggTrades?symbol=BTCUSDT&limit=1000&endTime=1797492630370 "HTTP/1.1 200 OK"
+2026-12-17 15:30:31,862 INFO HTTP Request: GET https://data-api.binance.vision/api/v3/aggTrades?symbol=BTCUSDT&limit=1000&endTime=1797492525879 "HTTP/1.1 200 OK"
+2026-12-17 15:30:32,588 INFO HTTP Request: GET https://data-api.binance.vision/api/v3/aggTrades?symbol=BTCUSDT&limit=1000&endTime=1797492425566 "HTTP/1.1 200 OK"
+2026-12-17 15:30:33,716 INFO HTTP Request: GET https://data-api.binance.vision/api/v3/aggTrades?symbol=BTCUSDT&limit=1000&endTime=1797492338447 "HTTP/1.1 200 OK"
+2026-12-17 15:30:35,100 INFO HTTP Request: GET https://data-api.binance.vision/api/v3/aggTrades?symbol=BTCUSDT&limit=1000&endTime=1797492287352 "HTTP/1.1 200 OK"
+2026-12-17 15:30:35,440 INFO btc backfill done, trades=911
+2026-12-17 15:30:35,440 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (direct)
+2026-12-17 15:30:35,895 INFO ws connected
+2026-12-17 15:58:32,887 INFO collector start, ws=wss://data-stream.binance.vision/ws/btcusdt@trade rest=https://data-api.binance.vision/api/v3/aggTrades twap_window=60.0s sample=0.25s
+2026-12-17 15:58:35,629 INFO btc backfill done, trades=750
+2026-12-17 15:58:35,629 INFO ws connect wss://data-stream.binance.vision/ws/btcusdt@trade (direct)
+2026-12-17 15:58:36,041 INFO ws connected

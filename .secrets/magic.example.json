@@ -1,0 +1,5 @@
+{
+  "private_key": "<请填写钱包私钥 private_key（0x...）>",
+  "address": "<请填写钱包地址 address（0x...）>",
+  "proxy": "<请填写 Polymarket proxy 钱包地址（0x...）>"
+}

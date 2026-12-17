@@ -1,0 +1,20 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 真实密钥配置（仓库只保留占位模板）
+.secrets/magic.json
+.secrets/*.json
+!.secrets/magic.example.json
+
+# 运行时日志与临时文件
+run_*.log
+yuce/run_yuce_console.log
+*.tmp
+*.pid
+data/*.tmp
+data/*.pid
+
+# 历史版本存档与本地 IDE 配置
+versions/
+.trae/

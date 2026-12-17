@@ -1,0 +1,2891 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bazhuAi · DryX 看板</title>
+<style>
+  :root{
+    --bg:#0a0d13; --panel:#121722; --panel2:#0f141e; --line:#1f2633;
+    --text:#d7dee8; --muted:#7c8899; --green:#3ddc97; --red:#ff6b6b;
+    --amber:#f5c451; --blue:#4da3ff; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;
+         padding:16px 22px;border-bottom:1px solid var(--line);
+         background:linear-gradient(180deg,#0e131d,#0a0d13)}
+  .left{display:flex;align-items:center;gap:18px}
+  .brand{font-size:19px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+  .brand span{font-size:11px;font-weight:600;color:var(--amber);
+              border:1px solid rgba(245,196,81,.35);border-radius:4px;
+              padding:1px 6px;margin-left:8px;vertical-align:2px}
+  .brand span.live{color:#ff6b6b;border-color:rgba(255,107,107,.4)}
+  /* Engine 模式切换组 */
+  .engine-group{display:flex;align-items:center;gap:10px;margin-left:4px}
+  .engine-status{display:flex;align-items:center;gap:6px;font-size:11.5px;
+                 color:var(--muted)}
+  .engine-status .dot{width:9px;height:9px}
+  .engine-status .up{color:#3ddc97}
+  .engine-status .down{color:#8b95a7}
+  .engine-modes{display:flex;background:#0d131c;border:1px solid var(--line);
+                border-radius:8px;padding:2px;gap:2px}
+  .engine-mode{background:none;border:0;color:var(--muted);font:inherit;
+               font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:6px;
+               cursor:pointer;white-space:nowrap;transition:.15s}
+  .engine-mode:hover{color:var(--text)}
+  .engine-mode.active-live{background:rgba(255,107,107,.15);color:#ff7a7a;
+                           box-shadow:inset 0 0 0 1px rgba(255,107,107,.35)}
+  .engine-mode.active-live.warn{animation:livePulse 1.5s ease-in-out infinite}
+  @keyframes livePulse{0%,100%{box-shadow:inset 0 0 0 1px rgba(255,107,107,.35)}
+                       50%{box-shadow:inset 0 0 0 1px rgba(255,107,107,.7),0 0 8px rgba(255,107,107,.4)}}
+  .engine-ctrl{font-size:11px;color:var(--blue);background:rgba(77,163,255,.1);
+               border:1px solid rgba(77,163,255,.3);border-radius:6px;padding:3px 8px;
+               cursor:pointer;white-space:nowrap}
+  .engine-ctrl:hover{background:rgba(77,163,255,.2)}
+  /* DryX 风控状态（仅 DryX 模式显示）*/
+  .dryx-risk{display:none;align-items:center;gap:4px;font-size:11px;
+             font-weight:600;padding:3px 10px;border-radius:8px;margin-left:8px;
+             background:rgba(124,173,255,.1);border:1px solid rgba(124,173,255,.25);
+             color:#7cadff;white-space:nowrap}
+  .dryx-risk.show{display:inline-flex}
+  .dryx-risk.ok{background:rgba(201,163,74,.12);border-color:rgba(201,163,74,.3);color:#e9c86a}
+  .dryx-risk.warn{background:rgba(255,165,0,.12);border-color:rgba(255,165,0,.35);color:#ffa94d}
+  .dryx-risk.trip{background:rgba(231,76,60,.15);border-color:rgba(231,76,60,.4);color:#ff7a7a;
+                  animation:livePulse 1.2s ease-in-out infinite}
+  .dryx-risk .bar{width:38px;height:4px;background:rgba(255,255,255,.15);border-radius:2px;overflow:hidden}
+  .dryx-risk .bar>span{display:block;height:100%;background:currentColor;border-radius:2px;transition:.3s}
+  .tabs{display:flex;gap:4px;background:#0d131c;border:1px solid var(--line);
+        border-radius:9px;padding:3px}
+  .tab{background:none;border:0;color:var(--muted);font:inherit;font-size:12.5px;
+       padding:5px 13px;border-radius:7px;cursor:pointer;white-space:nowrap}
+  .tab:hover{color:var(--text)}
+  .tab.active{background:#1a2332;color:var(--text);
+              box-shadow:inset 0 0 0 1px rgba(77,163,255,.28)}
+  .meta{display:flex;align-items:center;gap:10px;color:var(--muted);
+        font-size:12.5px;font-variant-numeric:tabular-nums}
+  /* 顶部最近 20 个市场收盘涨跌（绿▲ / 红▼，含未交易被跳过的市场） */
+  .recent-results{display:flex;align-items:center;justify-content:center;gap:2px;
+                  flex:1 1 auto;min-width:0;overflow:hidden;margin:0 18px;white-space:nowrap}
+  .recent-results .rr{font-size:13px;font-weight:700;line-height:1;width:14px;
+                      text-align:center;cursor:default;user-select:none}
+  .recent-results .rr.up{color:#3ddc97}
+  .recent-results .rr.down{color:#ff6b6b}
+  .recent-results .rr.skip{opacity:.5}      /* 本场无任何成交（被跳过） */
+  .recent-results .rr.dim{opacity:.28}      /* 最后一条行情未跑到收盘，定盘不完全可靠 */
+  .recent-results .rr-empty{color:var(--muted);font-size:12px}
+  /* 反向拦截开关（▲▼ 旁）：开=上一场 winner 同向单被拦截，只放行反向单 */
+  .rb-toggle{flex:0 0 auto;background:#0d131c;border:1px solid var(--line);color:var(--muted);
+             border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;white-space:nowrap;
+             font-variant-numeric:tabular-nums;transition:all .15s}
+  .rb-toggle:hover{border-color:var(--amber);color:var(--amber)}
+  .rb-toggle.on{border-color:rgba(245,196,81,.55);color:var(--amber);
+                background:rgba(245,196,81,.10)}
+  .rb-toggle:disabled{opacity:.5;cursor:default}
+  /* 公允定价报告弹窗：等宽、保留对齐与 # 条形图 */
+  .fair-pre{margin:0;background:#0a0f16;border:1px solid var(--line);border-radius:8px;
+            padding:14px 16px;font-family:Consolas,"Courier New",monospace;font-size:12.5px;
+            line-height:1.55;white-space:pre;overflow:auto;color:#cfe3d8;max-height:66vh}
+  .dot{width:8px;height:8px;border-radius:50%;background:#555}
+  .dot.ok{background:var(--green);box-shadow:0 0 8px rgba(61,220,151,.7)}
+  .dot.bad{background:var(--red);box-shadow:0 0 8px rgba(255,107,107,.7)}
+  main{padding:18px 22px 40px;max-width:1500px;margin:0 auto}
+  .hidden{display:none!important}
+  .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 300px;gap:14px}
+  .pm-banner{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    margin:0 0 12px;padding:8px 12px;border-radius:9px;
+    background:rgba(245,196,81,.10);border:1px solid rgba(245,196,81,.35)}
+  .pm-banner.hide{display:none}
+  .pm-head{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#f5c451}
+  .pm-head .dot{width:8px;height:8px;border-radius:50%;background:#f5c451;
+    box-shadow:0 0 0 3px rgba(245,196,81,.18);animation:pmPulse 1.6s infinite}
+  @keyframes pmPulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .pm-outcomes{display:flex;flex-wrap:wrap;gap:6px;font-size:11.5px}
+  .pm-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:var(--muted)}
+  .pm-chip.up{color:var(--green);border-color:rgba(61,220,151,.35)}
+  .pm-chip.down{color:var(--red);border-color:rgba(255,107,107,.35)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+        padding:14px 16px;min-height:132px}
+  .card h3{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--muted);
+           letter-spacing:.6px;text-transform:uppercase}
+  .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+  .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .sub a.ext{color:var(--blue);text-decoration:none}
+  .sub a.ext:hover{text-decoration:underline}
+  .kv{display:flex;justify-content:space-between;align-items:baseline;
+      padding:3px 0;font-variant-numeric:tabular-nums}
+  .kv>span:first-child{color:var(--muted);font-size:12.5px}
+  .kv-clock{position:relative;overflow:hidden;border-radius:5px;
+    display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .kv-clock::before{content:"";position:absolute;top:1px;bottom:1px;left:0;width:var(--p,0%);
+    background:linear-gradient(90deg,rgba(77,163,255,.25),rgba(140,110,255,.25));
+    border-radius:5px;z-index:0;transition:width .9s linear}
+  .kv-clock::after{content:"";position:absolute;top:1px;bottom:1px;right:0;width:var(--pr,0%);
+    background:linear-gradient(270deg,rgba(255,107,107,.22),rgba(245,196,81,.22));
+    border-radius:5px;z-index:0;transition:width .9s linear}
+  .kv-clock>span{position:relative;z-index:1;display:inline-flex;gap:6px;align-items:baseline}
+  .kv-clock>span:first-child{color:var(--muted);font-size:12.5px}
+  .kv-clock>span>span{color:var(--text)}
+  .man-btns{display:inline-flex;gap:4px;margin-left:8px;align-items:baseline}
+  .man-btn{font-size:11px;padding:1px 6px;border-radius:6px;cursor:pointer;
+           background:#1b2230;color:var(--muted);border:1px solid var(--line)}
+  .man-btn:hover{color:#fff;border-color:var(--blue)}
+  .man-drop{position:relative;display:inline-block}
+  .man-drop .man-menu{display:none;position:absolute;right:0;top:100%;z-index:60;
+    flex-direction:column;gap:4px;min-width:86px;padding:6px;
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .man-drop .man-menu::before{content:"";position:absolute;left:0;right:0;top:-8px;height:8px}
+  .man-drop:hover .man-menu{display:flex}
+  .man-menu .man-btn{width:100%;text-align:center;white-space:nowrap}
+  .pos{color:var(--green)} .neg{color:var(--red)} .warn{color:var(--amber)}
+  .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;
+         border:1px solid currentColor;margin-left:8px;vertical-align:2px}
+  .bar{height:5px;background:#1b2230;border-radius:3px;overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--violet))}
+  .row{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;margin-top:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+         padding:14px 16px;overflow:hidden}
+  .panel h3{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--muted);
+            letter-spacing:.6px;text-transform:uppercase}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{color:var(--muted);font-size:11.5px;font-weight:600;text-align:left;
+     padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:6px 8px;border-bottom:1px solid rgba(31,38,51,.55);font-size:13px}
+  tr:last-child td{border-bottom:0}
+  .scroll{max-height:330px;overflow:auto}
+  .empty{color:var(--muted);text-align:center;padding:22px 0}
+  .u{color:var(--green)} .d{color:var(--red)}
+  .tag{font-size:11px;padding:1px 6px;border-radius:5px;background:#1a2130;
+       color:var(--muted);white-space:nowrap}
+  .tag.buy{background:rgba(77,163,255,.14);color:var(--blue)}
+  .tag.lock{background:rgba(167,139,250,.14);color:var(--violet)}
+  .tag.fill{background:rgba(61,220,151,.14);color:var(--green)}
+  .tag.stop{background:rgba(255,107,107,.14);color:var(--red)}
+  .tag.settle{background:rgba(245,196,81,.14);color:var(--amber)}
+  .tag.cancel{background:rgba(255,107,107,.10);color:#ff9b9b}
+  a.mkt{color:var(--blue);text-decoration:none;cursor:pointer;
+        border-bottom:1px dashed rgba(77,163,255,.45)}
+  a.mkt:hover{color:#8ec5ff;border-bottom-color:#8ec5ff}
+  .del-btn{background:transparent;border:1px solid var(--line);color:var(--muted);
+           width:20px;height:20px;border-radius:4px;cursor:pointer;
+           font-size:13px;line-height:1;display:inline-flex;
+           align-items:center;justify-content:center;margin-left:6px;
+           vertical-align:middle;padding:0}
+  .del-btn:hover{color:#ff7a7a;border-color:#ff7a7a;background:rgba(255,122,122,.08)}
+  .traj-btn{background:transparent;border:1px solid var(--line);color:var(--muted);
+            border-radius:4px;cursor:pointer;font-size:11px;line-height:1;
+            padding:3px 6px;margin-left:6px;vertical-align:middle}
+  .traj-btn:hover{color:var(--blue);border-color:var(--blue);background:rgba(77,163,255,.08)}
+  .cross-tag{font-size:10px;color:#c9a34a;margin-left:6px;padding:2px 6px;
+             border-radius:9px;background:rgba(201,163,74,.12);vertical-align:middle;
+             font-family:ui-monospace,monospace}
+  .idle-tag{font-size:10px;color:var(--muted);margin-left:6px;padding:2px 6px;
+            border-radius:9px;border:1px dashed var(--line);vertical-align:middle}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;
+              gap:12px;margin-bottom:8px}
+  .panel-head h3{margin:0}
+  .cross-count{font-size:12px;font-weight:500;color:#c9a34a;margin-left:8px;
+               padding:2px 8px;border-radius:10px;background:rgba(201,163,74,.12);
+               border:1px solid rgba(201,163,74,.25);vertical-align:middle}
+  .cross-last{font-size:12px;font-weight:500;color:#7cadff;margin-left:6px;
+              padding:2px 8px;border-radius:10px;background:rgba(124,173,255,.12);
+              border:1px solid rgba(124,173,255,.25);vertical-align:middle}
+  .cross-side{font-size:12px;font-weight:600;margin-left:6px;
+              padding:2px 10px;border-radius:10px;vertical-align:middle}
+  .cross-side.up{color:#2ecc71;background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3)}
+  .cross-side.down{color:#e74c3c;background:rgba(231,76,60,.12);border:1px solid rgba(231,76,60,.3)}
+  .edge0-tag{font-size:12px;font-weight:600;color:#e2c46a;margin-left:8px;
+             padding:2px 8px;border-radius:10px;background:rgba(226,196,106,.12);
+             border:1px solid rgba(226,196,106,.28);vertical-align:middle}
+  .mkt-search{width:min(280px,55vw);background:#0d131c;border:1px solid var(--line);
+              border-radius:8px;color:var(--text);font-size:12px;padding:6px 10px;
+              font-family:inherit;outline:none}
+  .mkt-search:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(77,163,255,.15)}
+  .mkt-search::placeholder{color:var(--muted)}
+  select.mkt-search{appearance:none;cursor:pointer;width:min(360px,60vw)}
+  .settle-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .page-btn{background:#0d131c;border:1px solid var(--line);border-radius:8px;
+            color:var(--text);font-size:12px;padding:6px 11px;font-family:inherit;
+            cursor:pointer;white-space:nowrap}
+  .page-btn:hover:not(:disabled){border-color:var(--blue);color:var(--blue)}
+  .page-btn:disabled{opacity:.4;cursor:default}
+  .page-info{font-size:12px;color:var(--muted);white-space:nowrap}
+  .param-grid{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+  .dryx-filter{width:100%;margin:8px 0 10px;padding:6px 10px;font-size:12px;
+    background:#0d131c;border:1px solid var(--line);border-radius:6px;color:var(--fg)}
+  .dryx-filter:focus{outline:none;border-color:var(--blue)}
+  .param-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;
+                    color:var(--muted)}
+  .param-grid input{width:120px;background:#0d131c;border:1px solid var(--line);
+                    border-radius:8px;color:var(--text);font-size:13px;
+                    padding:7px 10px;font-family:inherit;outline:none}
+  .param-grid input:focus{border-color:var(--blue);
+                          box-shadow:0 0 0 2px rgba(77,163,255,.15)}
+  .param-grid label.chk{flex-direction:row;align-items:center;gap:6px;
+                        font-size:13px;color:var(--text);cursor:pointer}
+  .param-grid input[type=checkbox]{width:14px;height:14px;padding:0;
+                                   accent-color:var(--blue)}
+  .param-section{margin-bottom:18px}
+  .param-section h4{margin:0 0 10px;font-size:13px;color:var(--blue);
+                   letter-spacing:.3px;border-bottom:1px dashed var(--line);
+                   padding-bottom:6px}
+  .param-section .chk-row label{min-width:240px;margin:4px 0}
+  .chart-wrap{position:relative;width:100%;height:260px}
+  .chart-wrap canvas{width:100%;height:100%;display:block}
+  #trajChart{cursor:crosshair}
+  .chart-legend{display:flex;align-items:center;gap:16px;margin-top:8px;flex-wrap:wrap;
+                font-size:12px;color:var(--muted)}
+  .chart-legend .k{display:flex;align-items:center;gap:6px;color:var(--text)}
+  .chart-legend i{display:inline-block;width:18px;height:3px;border-radius:2px}
+  .chart-legend i.up{background:#2ecc71}
+  .chart-legend i.down{background:#e74c3c}
+  .chart-legend i.dot{width:10px;height:10px;border-radius:50%;
+                      background:rgba(120,220,140,.45);
+                      border:1px solid #2ecc71}
+  .bt-head{display:flex;align-items:flex-start;justify-content:space-between;
+           gap:16px;flex-wrap:wrap}
+  .bt-head .sub{margin-top:4px;line-height:1.7}
+  .bt-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .bt-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));
+           gap:12px}
+  .bt-kpis .card{min-height:auto;padding:12px 14px}
+  .bt-kpis .big{font-size:21px}
+  .link-btn{font-size:12px;color:var(--blue);text-decoration:none;
+            border:1px solid rgba(77,163,255,.35);border-radius:8px;
+            padding:6px 11px;white-space:nowrap}
+  .link-btn:hover{background:rgba(77,163,255,.12)}
+  .modal{position:fixed;inset:0;z-index:50;background:rgba(4,7,12,.72);
+         display:flex;align-items:center;justify-content:center;padding:24px}
+  .modal.hidden{display:none}
+  .modal-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+             width:min(860px,100%);max-height:82vh;display:flex;flex-direction:column;
+             box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .modal-head{display:flex;align-items:flex-start;justify-content:space-between;
+              gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .modal-head h3{margin:0;font-size:14px;color:var(--text);letter-spacing:0}
+  .modal-close{background:none;border:0;color:var(--muted);font-size:22px;
+               line-height:1;cursor:pointer;padding:0 4px}
+  .modal-close:hover{color:var(--text)}
+  .modal-body{overflow:auto;padding:4px 4px 12px}
+  .rule-streak-panel{margin-top:14px}
+  .rule-streak-panel.collapsed .rule-streak-grid{display:none}
+  .rule-streak-panel .panel-head{flex-wrap:wrap}
+  .rule-streak-panel .page-info{white-space:normal}
+  .rule-streak-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+  .rule-streak-item{min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+                    gap:8px;padding:9px 12px;border:1px solid var(--line);cursor:help;
+                    border-radius:9px;background:var(--panel2)}
+  .rule-streak-item.win{border-color:rgba(61,220,151,.28);
+                        background:linear-gradient(135deg,rgba(61,220,151,.07),var(--panel2))}
+  .rule-streak-item.loss{border-color:rgba(255,107,107,.28);
+                         background:linear-gradient(135deg,rgba(255,107,107,.07),var(--panel2))}
+  .rule-streak-item.paused{border-color:rgba(148,163,184,.35);background:var(--panel2);
+                           filter:grayscale(1);opacity:.55}
+  .rule-streak-item.paused .rule-streak-name,
+  .rule-streak-item.paused .rule-streak-value,
+  .rule-streak-item.paused .rule-streak-mult,
+  .rule-streak-item.paused .rule-streak-pause{color:var(--muted)}
+  .rule-streak-name{flex:1;min-width:0;display:flex;align-items:center;gap:4px;
+                    color:var(--text);font:11.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+  .rule-streak-name .rsn-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .plan-tag{flex:none;padding:0 4px;border-radius:4px;border:1px solid transparent;
+            font:600 9.5px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+  .plan-tag.add{color:var(--green);border-color:rgba(61,220,151,.4);background:rgba(61,220,151,.12)}
+  .plan-tag.keep{color:var(--blue);border-color:rgba(77,163,255,.4);background:rgba(77,163,255,.12)}
+  .plan-tag.guard{color:var(--amber);border-color:rgba(245,196,81,.4);background:rgba(245,196,81,.12)}
+  .plan-tag.watch{color:var(--muted);border-color:rgba(148,163,184,.4);background:rgba(148,163,184,.12)}
+  .plan-tag.off{color:var(--red);border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.12)}
+  .rule-streak-value{flex:none;display:flex;align-items:baseline;gap:3px;margin-top:0;
+                     font-size:11px;font-weight:600;white-space:nowrap}
+  .rule-streak-value strong{font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}
+  .rule-streak-mult{margin-left:2px;color:var(--amber);
+                    font:600 12px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace}
+  .rule-streak-pause{flex-basis:100%;margin-top:-3px;color:var(--muted);
+                     font:10.5px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap;
+                     overflow:hidden;text-overflow:ellipsis}
+  .rule-streak-empty{grid-column:1/-1}
+  /* 早段预测（60–290s 每 10s 一条：预测秒数 / 300s 预测价 / 对开盘涨跌幅 / 模型门控-原因） */
+  .early-preds{padding:8px 11px;margin-bottom:10px;background:var(--panel2);
+               border:1px solid var(--line);border-radius:9px}
+  .early-preds .ep-title{display:flex;justify-content:space-between;gap:10px;
+                         color:var(--muted);font-size:11.5px;margin-bottom:6px}
+  .ep-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 8px;
+           font-size:11.5px;font-variant-numeric:tabular-nums}
+  .ep-item{display:flex;align-items:center;gap:4px;min-width:0;padding:2px 5px;
+           border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.02)}
+  .ep-item .ep-t{flex:none;width:30px;color:var(--muted);
+                 font:10.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+  .ep-item .ep-p{flex:none;font-weight:600}
+  .ep-item .ep-d{flex:none;font-size:10.5px;font-weight:600}
+  .ep-item .ep-g{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
+                 white-space:nowrap;font-size:10px;font-weight:600;padding:1px 4px;border-radius:4px}
+  .ep-item .ep-g.trade{color:var(--green);background:rgba(61,220,151,.12);
+                       border:1px solid rgba(61,220,151,.3)}
+  .ep-item .ep-g.skip{color:var(--amber);background:rgba(245,196,81,.10);
+                      border:1px solid rgba(245,196,81,.25)}
+  .ep-empty{grid-column:1/-1;color:var(--muted);font-size:11.5px;padding:2px 0}
+  .rule-tooltip{position:fixed;z-index:100;max-width:min(360px,calc(100vw - 20px));
+                padding:9px 12px;border:1px solid rgba(77,163,255,.35);border-radius:8px;
+                background:#0d1420;color:var(--text);box-shadow:0 8px 26px rgba(0,0,0,.45);
+                pointer-events:none;white-space:pre-line;font-size:12px;line-height:1.6}
+  @media (max-width:1200px){
+    .rule-streak-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .ep-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (max-width:1000px){
+    .rule-streak-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .ep-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:640px){
+    .rule-streak-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .ep-list{grid-template-columns:1fr}
+  }
+  @media (max-width:1100px){
+    .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .gate-panel{grid-column:1 / -1}
+    .row{grid-template-columns:1fr}
+  }
+  /* ---------- 预测（XGBoost 价格预测卡片） ---------- */
+  .gate-panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;box-shadow:0 14px 40px rgba(0,0,0,.45);font-size:12px;min-width:0;
+    display:flex;flex-direction:column}
+  .gp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .gp-head .t{font-size:11.5px;color:var(--muted);letter-spacing:.3px;line-height:1.35;min-width:0}
+  .gp-toggle{background:none;border:1px solid var(--line);color:var(--muted);
+    border-radius:6px;width:22px;height:20px;line-height:1;cursor:pointer;font-size:12px}
+  .gp-toggle:hover{color:var(--text)}
+  .gp-body{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:96px}
+  .gp-note{color:var(--muted);font-size:10px;margin-top:4px}
+  .pr-upd{font-size:10px;color:var(--muted);white-space:nowrap}
+  .pr-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:3px 0}
+  .pr-row span{font-size:10.5px;color:var(--muted)}
+  .pr-row b{font-size:14px;font-variant-numeric:tabular-nums}
+  .pr-row.hero b{font-size:17px;color:var(--amber)}
+  .pr-val{display:inline-flex;align-items:center;gap:6px}
+  .pr-bps{font-style:normal;font-size:10.5px;color:var(--muted);
+          font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pr-gate{display:none;font-size:9.5px;font-weight:700;padding:1px 5px;
+           border-radius:4px;white-space:nowrap;letter-spacing:.2px}
+  .pr-gate.show{display:inline-block}
+  .pr-gate.trade{color:var(--green);background:rgba(61,220,151,.12);
+                 border:1px solid rgba(61,220,151,.35)}
+  .pr-gate.skip{color:var(--amber);background:rgba(245,196,81,.12);
+                border:1px solid rgba(245,196,81,.35)}
+  .pr-detail{background:rgba(77,163,255,.1);border:1px solid rgba(77,163,255,.3);
+             color:var(--blue);font:10px/1 inherit;padding:2px 6px;border-radius:5px;
+             cursor:pointer;white-space:nowrap}
+  .pr-detail:hover{background:rgba(77,163,255,.22)}
+  /* 预测计算过程浮窗 */
+  .pred-step{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:9px 2px;
+             border-bottom:1px dashed var(--line);font-size:12.5px}
+  .pred-step:last-child{border-bottom:0}
+  .pred-step .k{color:var(--muted);font-size:11.5px;white-space:nowrap}
+  .pred-step .v{min-width:0;color:var(--text);font-variant-numeric:tabular-nums;
+                word-break:break-word}
+  .pred-step .v em{display:block;margin-top:3px;color:var(--muted);font-style:normal;
+                   font-size:11px;line-height:1.5}
+  .pred-step .v b{font-weight:700}
+  .pred-step .v .u{color:var(--green)}
+  .pred-step .v .d{color:var(--red)}
+  @media (max-width:1500px){.cards{grid-template-columns:repeat(3,minmax(0,1fr)) 280px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="left">
+    <div class="brand">bazhuAi <span id="brandMode">DryX</span></div>
+    <div class="engine-group">
+      <div class="engine-status" id="engineStatus">
+        <span class="dot" id="engineDot"></span>
+        <span id="engineText">未运行</span>
+      </div>
+      <div class="engine-modes">
+        <button class="engine-mode" id="modeLive" title="DryX Live：真实下单到 Polymarket（需 API key）">DryX Live</button>
+      </div>
+      <span class="dryx-risk" id="dryxRisk">
+        <span id="riskText">DryX 亏损 $0.00/$50.00</span>
+        <span class="bar"><span id="riskBar"></span></span>
+      </span>
+      <button class="engine-ctrl" id="engineStop" title="停止当前 engine">■ 停</button>
+    </div>
+  </div>
+  <div class="recent-results" id="recentResults" title="最近 40 个市场收盘结果（从左到右：早 → 晚）"></div>
+  <button class="rb-toggle" id="reverseBlockToggle" type="button"
+          title="反向拦截：开启后，上一场 Up 赢则本场只放行 Down 单，上一场 Down 赢则只放行 Up 单">反向拦截 关</button>
+  <div class="meta">
+    <button id="fairOpen" class="page-btn" type="button" title="公允定价报告：edge 分布 / P 校准 / fair_skip / 按规则盈亏">公允定价</button>
+    <button id="paramOpen" class="page-btn" type="button">策略参数</button>
+    <span id="stale">数据 —</span>
+    <span id="dot" class="dot"></span>
+    <span id="clock">--:--:--</span>
+  </div>
+</header>
+
+<main id="viewDryx">
+  <div class="pm-banner hide" id="pmBanner">
+    <div class="pm-head"><span class="dot"></span><b id="pmText">Polymarket 维护中</b></div>
+    <div class="pm-outcomes" id="pmOutcomes"></div>
+  </div>
+  <section class="cards">
+    <div class="card">
+      <h3>当前市场/持仓</h3>
+      <div class="big" id="phase">等待入场</div>
+      <div class="sub" id="slug">--</div>
+      <div class="kv kv-clock" id="clockRow"><span>已运行 <span id="elapsed">--</span></span><span>剩余 <span id="remaining">--</span></span></div>
+      <div class="kv"><span>Up/Down 份数</span><span><span class="u" id="upShares">0</span><span style="color:var(--muted)"> / </span><span class="d" id="downShares">0</span></span></div>
+      <div class="kv"><span>累计成本</span><span id="cost">$0.00</span></div>
+      <div class="kv"><span>累计盈亏</span><span id="unrealized">$0.00</span></div>
+    </div>
+
+    <div class="card">
+      <h3>盘口</h3>
+      <div class="kv"><span class="u">Up</span><span class="big u" id="up">--</span><span class="man-btns"><span class="man-drop"><button class="man-btn man-trigger" type="button" title="悬停展开 M 模式菜单">M模式 ▾</button><span class="man-menu"><button class="man-btn" data-side="Up" data-kind="m_ma" type="button" title="M均线：领先侧 maker 5 份挂当时记录的均线峰值；非领先侧 taker 5 份按当前落后侧 ask">M均线</button><button class="man-btn" data-side="Up" data-kind="maker" type="button" title="挂 maker 5 份：当前中间价-0.01">M5</button><button class="man-btn" data-side="Up" data-kind="maker_hedge" type="button" title="M5冲5：先挂 maker 5 份，成交后反手挂 5 份 @ 1−成交价−0.05">M5冲5</button><button class="man-btn" data-side="Up" data-kind="maker055" type="button" title="挂 maker 5 份 @0.55（仅当前领先侧，非领先会提示）">M0.55</button><button class="man-btn" data-side="Up" data-kind="maker005" type="button" title="挂 maker 5 份 @0.05">M0.05</button><button class="man-btn" data-side="Up" data-kind="maker010" type="button" title="挂 maker 5 份 @0.10">M0.1</button></span></span><button class="man-btn" data-side="Up" data-kind="taker" type="button" title="市价买入 $1 的 Up">T$1</button></span></div>
+      <div class="kv"><span class="d">Down</span><span class="big d" id="down">--</span><span class="man-btns"><span class="man-drop"><button class="man-btn man-trigger" type="button" title="悬停展开 M 模式菜单">M模式 ▾</button><span class="man-menu"><button class="man-btn" data-side="Down" data-kind="m_ma" type="button" title="M均线：领先侧 maker 5 份挂当时记录的均线峰值；非领先侧 taker 5 份按当前落后侧 ask">M均线</button><button class="man-btn" data-side="Down" data-kind="maker" type="button" title="挂 maker 5 份：当前中间价-0.01">M5</button><button class="man-btn" data-side="Down" data-kind="maker_hedge" type="button" title="M5冲5：先挂 maker 5 份，成交后反手挂 5 份 @ 1−成交价−0.05">M5冲5</button><button class="man-btn" data-side="Down" data-kind="maker055" type="button" title="挂 maker 5 份 @0.55（仅当前领先侧，非领先会提示）">M0.55</button><button class="man-btn" data-side="Down" data-kind="maker005" type="button" title="挂 maker 5 份 @0.05">M0.05</button><button class="man-btn" data-side="Down" data-kind="maker010" type="button" title="挂 maker 5 份 @0.10">M0.1</button></span></span><button class="man-btn" data-side="Down" data-kind="taker" type="button" title="市价买入 $1 的 Down">T$1</button></span></div>
+      <div class="kv"><span>Edge</span><span id="edge">--</span></div>
+      
+      <div class="sub" id="manualMsg">手工：M模式 ▾ 悬停展开 · M均线 = 领先侧 maker 5 份挂均线峰值 / 非领先侧 taker 5 份当前 ask · M0.55 = maker 5 份 @0.55（仅领先侧）· M0.05 / M0.1 = maker 5 份 @0.05 / @0.10 · M5 = maker 5 份（现价−0.01）· T$1 = 市价 $1</div>
+    </div>
+
+    <div class="card">
+      <h3>已结算</h3>
+      <div class="big" id="sessionPnl">$0.00</div>
+      <div class="sub" id="sessionCount">0 场</div>
+      <div class="kv"><span>胜率</span><span id="winRate">--</span></div>
+      <div class="kv"><span>单场均值</span><span id="avgPnl">--</span></div>
+      <div class="kv"><span>今日 taker / maker</span><span id="todayFlow">--</span></div>
+      <div class="kv"><span id="streakLabel">当前连赢/连输</span><span id="streakVal">--</span></div>
+    </div>
+
+    <aside class="gate-panel" id="gatePanel">
+      <div class="gp-head">
+        <span class="t" id="gpTitle">预测</span>
+        <span class="pr-upd" id="prAge">--</span>
+      </div>
+      <div class="gp-body" id="gpBody">
+        <div class="pr-row"><span>开盘目标价</span><b id="prOpen">--</b></div>
+        <div class="pr-row hero"><span>150s 预测价</span><b id="prP150">--</b></div>
+        <div class="pr-row"><span>预计涨跌</span><span class="pr-val"><b id="prDelta">--</b><i class="pr-bps" id="prBps" title="模型 300s 视界原始对数收益（bp）；预计涨跌是折算到 150s 后预测价相对开盘价的变化">--</i></span></div>
+        <div class="pr-row"><span>预测方向</span><span class="pr-val"><b id="prView">--</b><span class="pr-gate" id="prGate"></span><button class="pr-detail" id="prDetail" type="button" title="查看这个结论是怎么算出来的">详情</button></span></div>
+        <div class="pr-row" title="与 dryx_forecast150s 同口径：每场 t=150s 预测方向 vs 该场真实赢家"><span>方向命中</span><b id="prHit">--</b></div>
+        <div class="gp-note" id="prNote">XGBoost v4 · 等待预测进程</div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="panel rule-streak-panel collapsed">
+    <div class="panel-head">
+      <div style="display:flex;align-items:center;gap:8px">
+        <h3>规则连赢 / 连输</h3>
+        <button class="gp-toggle" id="rsToggle" type="button" title="展开 / 收起">+</button>
+      </div>
+      <span class="page-info">当前连续结果 · 未触发 / 空仓场次自动跳过<span id="globalSkip"></span></span>
+    </div>
+    <div class="early-preds" id="earlyPreds">
+      <div class="ep-title">
+        <span>早段预测 · 60s→290s 每 10s 预测本场 300s 价格（门控 TRADE → 300s 前立即 taker 5 份；145s 前无 TRADE 则 145s 起最近连续 3 次同向 agreement 触发，可含 130/140 档；145s 后谁先达标谁先 taker；成交本场即止）</span>
+        <span id="epInfo">--</span>
+      </div>
+      <div class="ep-list" id="earlyPredList">
+        <div class="ep-empty">等待 60s 后开始</div>
+      </div>
+    </div>
+    <div class="rule-streak-grid" id="ruleStreaks">
+      <div class="empty rule-streak-empty">暂无进行中的连赢或连输</div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:14px">
+    <div class="panel-head">
+      <h3>价格轨迹 <span class="edge0-tag" id="edge0Init">初始 edge --</span><span class="edge0-tag" id="maSlope">均线斜率 --</span><span class="cross-count" id="crossCount">0 次交叉</span><span class="cross-last" id="crossGap"></span><span class="cross-last" id="crossLast"></span><span class="cross-side" id="crossSide"></span><span class="cross-side" id="askHigh"></span><span class="cross-side" id="askLow"></span><span class="edge0-tag" id="btcReadout">BTC --</span><button class="man-btn" id="btcToggle" type="button" title="暂停/恢复 BTC 行情采集（独立进程，不影响交易）">BTC采集 --</button></h3>
+    </div>
+    <div class="chart-wrap"><canvas id="seriesChart"></canvas></div>
+    <div class="chart-legend">
+      <span class="k"><i class="up"></i>Up</span>
+      <span class="k"><i class="down"></i>Down</span>
+      <span class="k"><i class="dot"></i>买入（圈越大份额越多）</span>
+      <span class="k"><i style="background:#f6c453"></i>lead回撤（新高隐藏）</span>
+      <span class="k"><i style="background:#f1c40f"></i>BTC TWAP（0s 开盘价锚定 0.5）</span>
+      <span>横轴 0–300 秒（每秒 1 单位） · 纵轴 0–1 · 虚线为 0.5 分界 · 悬停查看读数</span>
+      <span class="page-info" id="seriesInfo" style="margin-left:auto">0–300s · 0–1</span>
+    </div>
+  </section>
+
+  <section class="row">
+    <div class="panel">
+      <h3>待成交订单</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>方向</th><th>限价</th><th>份数</th><th>距成交</th><th>来源</th><th>操作</th></tr></thead>
+          <tbody id="locks"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>动作流水</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>时间</th><th>动作</th><th>方向</th><th>价格</th><th>份数</th><th>成本</th><th>原因</th></tr></thead>
+          <tbody id="events"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:14px">
+    <div class="panel-head">
+      <h3>已结算市场</h3>
+      <div class="settle-tools">
+        <input id="mktSearch" class="mkt-search" type="search" autocomplete="off"
+               placeholder="搜索市场，如 1794007100" title="输入 slug 或末尾数字，回车查看动作流水">
+        <span id="settlePage" class="page-info"></span>
+        <button id="settlePrev" class="page-btn" type="button" disabled>上一页</button>
+        <button id="settleNext" class="page-btn" type="button" disabled>下一页</button>
+      </div>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>时间</th><th>市场</th><th>赢家</th><th>成本</th><th>盈亏</th><th>交叉</th><th>盈亏占比</th><th>反转</th><th>停手</th></tr></thead>
+        <tbody id="settles"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="ruleTooltip" class="rule-tooltip hidden" role="tooltip"></div>
+
+<div id="fairModal" class="modal hidden">
+  <div class="modal-box" style="width:min(980px,95vw);max-height:88vh;overflow:auto">
+    <div class="modal-head">
+      <div>
+        <h3>公允定价报告</h3>
+        <div class="sub">edge 分布 / P 校准 / fair_skip / 按规则盈亏</div>
+      </div>
+      <button id="fairClose" class="modal-close" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="margin-bottom:10px;display:flex;gap:8px;align-items:center">
+        <label style="font-size:12px;color:var(--muted)">时间范围</label>
+        <select id="fairDays" style="background:#0d131c;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px">
+          <option value="1">最近 1 天</option>
+          <option value="3">最近 3 天</option>
+          <option value="7">最近 7 天</option>
+        </select>
+        <button id="fairRefresh" class="page-btn" type="button">刷新</button>
+        <span id="fairLoading" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <pre id="fairReportBody" class="fair-pre">点击「刷新」生成报告…</pre>
+    </div>
+  </div>
+</div>
+
+<div id="predModal" class="modal hidden">
+  <div class="modal-box" style="width:min(680px,95vw);max-height:84vh">
+    <div class="modal-head">
+      <div>
+        <h3>预测计算过程</h3>
+        <div class="sub" id="predModalSub">t=150s 那次预测 → 方向结论的完整推导</div>
+      </div>
+      <button id="predModalClose" class="modal-close" title="关闭">×</button>
+    </div>
+    <div class="modal-body" id="predModalBody"></div>
+  </div>
+</div>
+
+<div id="paramModal" class="modal hidden">
+  <div class="modal-box" style="width:min(1080px,96vw);max-height:90vh;overflow:auto">
+    <div class="modal-head">
+      <div>
+        <h3>策略参数</h3>
+        <div class="sub" id="paramStatus">保存后引擎下一拍生效</div>
+      </div>
+      <button id="paramClose" class="modal-close" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- DryX 策略参数 -->
+      <div class="param-section" id="dryxSection">
+        <h4>DryX 策略参数（全部可热改，保存后下一场边界生效）</h4>
+        <input id="dryxFilter" class="dryx-filter" type="text"
+               placeholder="筛选参数名 / 说明，例如 MART、LATE98、DUAL25" />
+        <div class="param-grid" id="dryxGrid"></div>
+      </div>
+
+      <div style="text-align:right;margin-top:14px">
+        <button id="paramSave" class="page-btn" type="button">保存并生效</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h3 id="modalTitle">--</h3>
+        <div class="sub" id="modalSub"></div>
+      </div>
+      <button id="modalClose" class="modal-close" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <table>
+        <thead><tr><th>时间</th><th>动作</th><th>方向</th><th>价格</th><th>份数</th><th>成本</th><th>盈亏</th><th>原因</th></tr></thead>
+        <tbody id="modalRows"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="trajModal" class="modal hidden">
+  <div class="modal-box" style="width:min(1080px,96vw)">
+    <div class="modal-head">
+      <div>
+        <h3 id="trajTitle">价格轨迹</h3>
+        <div class="sub" id="trajSub"></div>
+        <div class="sub" id="trajCross" style="margin-top:2px"></div>
+      </div>
+      <button id="trajClose" class="modal-close" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="chart-wrap" style="height:320px"><canvas id="trajChart"></canvas></div>
+      <div class="chart-legend">
+        <span class="k"><i class="up"></i>Up</span>
+        <span class="k"><i class="down"></i>Down</span>
+        <span class="k"><i class="dot"></i>买入</span>
+        <span class="k"><i style="background:rgba(126,217,155,.9)"></i>分段均价 Up</span>
+        <span class="k"><i style="background:rgba(244,150,150,.9)"></i>分段均价 Down</span>
+        <span class="k"><i style="background:#f6c453"></i>lead回撤（新高隐藏）</span>
+        <span class="k"><i style="background:#f1c40f"></i>BTC TWAP（0s 开盘价锚定 0.5）</span>
+        <span>横轴 0–300 秒 · 纵轴 0–1 · 虚线为 0.5 分界 · 淡绿/淡红细线为分段均价：每段自上一次交叉起算，到下一次交叉截止 · 空心圆为各段均线峰值（当前段带秒数）</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const money = (v) => v == null ? "--" : (v >= 0 ? "+$" : "-$") + Math.abs(v).toFixed(2);
+const cls = (v) => v > 0 ? "pos" : (v < 0 ? "neg" : "");
+const fixed = (v, d = 3) => v == null ? "--" : Number(v).toFixed(d);
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g,
+  (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const pct = (v, d = 2) => v == null || Number.isNaN(Number(v)) ? "--"
+  : (Number(v) * 100).toFixed(d) + "%";
+const intf = (v) => v == null ? "--" : Number(v).toLocaleString("zh-CN");
+const TAG = {taker_buy: "buy", maker_lock: "lock", lock_fill: "fill",
+             stop: "stop", settle: "settle", cancel_lock: "cancel",
+             stop_leg_exit: "stop"};
+const SETTLE_PAGE_SIZE = 20;
+let settleRows = [];
+let settlePageNo = 0;
+
+function eventRow(e, withPnl = true) {
+  const price = e.price == null ? "--" : fixed(e.price, 2);
+  const side = e.side ? `<span class="${e.side === 'Up' ? 'u' : 'd'}">${e.side}</span>` : "--";
+  const cost = e.cost == null ? "--" : `$${Number(e.cost).toFixed(2)}`;
+  const pnlCell = withPnl ? `<td>${e.pnl == null ? "--"
+    : `<span class="${cls(e.pnl)}">${money(e.pnl)}</span>`}</td>` : "";
+  const label = esc(e.label);
+  const t = e.elapsed == null ? e.time
+    : `${e.time} <span class="tag">${Number(e.elapsed).toFixed(1)}s</span>`;
+  return `<tr><td>${t}</td><td><span class="tag ${TAG[e.event] || ''}">${label}</span></td>
+    <td>${side}</td><td>${price}</td><td>${esc(e.shares ?? "")}</td>
+    <td>${cost}</td>${pnlCell}<td>${esc(e.reason)}</td></tr>`;
+}
+
+let modalToken = 0;
+let trajToken = 0;
+
+async function openMarket(slug, query) {
+  const token = ++modalToken;
+  const label = slug || query || "";
+  $("modal").classList.remove("hidden");
+  $("modalTitle").textContent = label;
+  $("modalSub").textContent = "加载中…";
+  $("modalRows").innerHTML = '<tr><td colspan="8" class="empty">加载中…</td></tr>';
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const params = new URLSearchParams();
+    if (slug) params.set("slug", slug);
+    else params.set("q", query || "");
+    const resp = await fetch("/api/market?" + params.toString(),
+                             {cache: "no-store", signal: ctrl.signal});
+    if (!resp.ok) throw new Error(resp.status);
+    const data = await resp.json();
+    if (token !== modalToken) return;
+    $("modalTitle").textContent = data.slug || label || "未找到";
+    $("modalSub").textContent = data.events.length
+      ? data.events.length + " 条动作" : "未找到该市场记录";
+    $("modalRows").innerHTML = data.events.length
+      ? data.events.map((e) => eventRow(e, true)).join("")
+      : '<tr><td colspan="8" class="empty">未找到该市场记录</td></tr>';
+  } catch (err) {
+    if (token !== modalToken) return;
+    $("modalSub").textContent = err.name === "AbortError"
+      ? "加载超时，请重试" : "加载失败";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function closeModal() {
+  modalToken += 1;
+  $("modal").classList.add("hidden");
+}
+
+/* ---------- 已结算市场：价格轨迹浮窗 ---------- */
+function renderTrajCross(points, threshold, crossTimes) {
+  const el = $("trajCross");
+  if (!points || points.length < 2) {
+    el.textContent = points && points.length ? "交叉统计：点数不足" : "";
+    return;
+  }
+  let total = 0, upCross = 0, downCross = 0, at = null, side = null;
+  const crossSecs = [];
+  if (crossTimes && crossTimes.length) {
+    // 优先用引擎逐拍记录的交叉（与列表页同源，避免 1s 采样漏掉瞬时穿越）
+    total = crossTimes.length;
+    crossTimes.forEach((ct) => {
+      crossSecs.push(ct[0]);
+      if (ct[1] === "up") upCross++; else if (ct[1] === "down") downCross++;
+    });
+    at = crossTimes[crossTimes.length - 1][0];
+    side = crossTimes[crossTimes.length - 1][1];
+  } else {
+    for (let i = 1; i < points.length; i++) {
+      const prev = points[i - 1][1] - points[i - 1][2];
+      const curr = points[i][1] - points[i][2];
+      if ((prev > 0 && curr <= 0) || (prev < 0 && curr >= 0)) {
+        total++;
+        crossSecs.push(points[i][0]);
+        if (prev > 0) downCross++; else upCross++;   // prev>0 → Down 从底部上穿
+        at = points[i][0];
+        side = prev > 0 ? "down" : "up";
+      }
+    }
+  }
+  let text = "交叉 " + total + " 次（Up 上穿 " + upCross + " / Down 上穿 " + downCross + "）";
+  // 最大间隔：0→首个交叉，之后取相邻交叉差，保留历史最大值（无新交叉则不变）
+  if (crossSecs.length) {
+    let maxGap = crossSecs[0];
+    for (let i = 1; i < crossSecs.length; i++) {
+      maxGap = Math.max(maxGap, crossSecs[i] - crossSecs[i - 1]);
+    }
+    text += " · 最大间隔 " + maxGap.toFixed(0) + "s";
+  }
+  if (at != null) text += " · 最近 " + at.toFixed(0) + "s 由 " + side.toUpperCase() + " 上穿";
+  if (threshold != null) {
+    text += " · 破前高门槛 >" + threshold + "：" + (total > threshold ? "已达" : "未达");
+  }
+  el.textContent = text;
+}
+
+async function openTraj(slug) {
+  const token = ++trajToken;
+  $("trajModal").classList.remove("hidden");
+  $("trajTitle").textContent = slug;
+  $("trajSub").textContent = "加载中…";
+  $("trajCross").textContent = "";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    hoverState["trajChart"] = null;
+    hoverY["trajChart"] = null;
+    // 先清空上一场的图形与缓存，避免加载期间仍显示旧市场轨迹
+    delete seriesCache["trajChart"];
+    drawSeries("trajChart", [], [], false, null);
+    const resp = await fetch("/api/series?slug=" + encodeURIComponent(slug),
+                             {cache: "no-store", signal: ctrl.signal});
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const data = await resp.json();
+    if (token !== trajToken) return;   // 已切换到别的市场，丢弃过期响应
+    const pts = data.points || [];
+    if (data.slug && data.slug !== slug) {
+      $("trajSub").textContent = "数据不属于该市场，请重试";
+      return;
+    }
+    if (pts.length) {
+      const lastSec = pts[pts.length - 1][0];
+      $("trajSub").textContent = "0–" + lastSec.toFixed(0) + "s · " + pts.length + " 点";
+    } else {
+      $("trajSub").textContent = "没有该市场的盘口记录（可能已被日志轮转）";
+    }
+    drawSeries("trajChart", pts, data.buys || [], false, null,
+               data.cross_times || [], data.flats || []);
+    renderTrajCross(pts, data.cross_threshold, data.cross_times || []);
+  } catch (err) {
+    if (token !== trajToken) return;
+    $("trajSub").textContent = err.name === "AbortError"
+      ? "加载超时，请重试（数据包可能已轮转）" : "加载失败：" + err.message;
+    $("trajCross").textContent = "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function closeTraj() {
+  $("trajModal").classList.add("hidden");
+}
+$("trajClose").addEventListener("click", closeTraj);
+$("trajModal").addEventListener("click", (ev) => {
+  if (ev.target.id === "trajModal") closeTraj();
+});
+
+/* 价格轨迹悬停：十字虚线（竖线+横线） + 秒数 / Up / Down / Edge 读数（主图与浮窗共用） */
+const hoverState = {};   // canvasId -> 当前悬停秒数（轮询重绘时保持）
+const hoverY = {};       // canvasId -> 当前悬停鼠标 Y（画布 CSS 像素，已夹到绘图区）
+function chartHover(canvasId, sec) {
+  hoverState[canvasId] = sec;
+  if (sec == null) hoverY[canvasId] = null;
+  const cache = seriesCache[canvasId];
+  if (cache) drawSeries(canvasId, cache.points, cache.buys, cache.withCounters,
+                        null, cache.crossTimes, cache.flats);
+}
+function bindChartHover(canvasId) {
+  const canvas = $(canvasId);
+  if (!canvas) return;
+  canvas.addEventListener("mousemove", (ev) => {
+    if (!seriesCache[canvasId]) return;
+    const rect = canvas.getBoundingClientRect();
+    const width = rect.width || canvas.clientWidth || 800;
+    const height = rect.height || canvas.clientHeight || 260;
+    const x = ev.clientX - rect.left;
+    const y = ev.clientY - rect.top;
+    const padL = 36, padR = 6, padT = 10, padB = 22;
+    const plotW = width - padL - padR;
+    if (x < padL || x > width - padR) { chartHover(canvasId, null); return; }
+    hoverY[canvasId] = Math.max(padT, Math.min(y, height - padB));
+    chartHover(canvasId, Math.max(0, Math.min(300, ((x - padL) / plotW) * 300)));
+  });
+  canvas.addEventListener("mouseleave", () => chartHover(canvasId, null));
+}
+bindChartHover("seriesChart");
+bindChartHover("trajChart");
+
+$("settles").addEventListener("click", (ev) => {
+  const link = ev.target.closest("a.mkt");
+  if (link) { openMarket(link.dataset.slug); return; }
+  const traj = ev.target.closest("button.traj-btn");
+  if (traj) { openTraj(traj.dataset.slug); return; }
+  const btn = ev.target.closest("button.del-btn");
+  if (btn) confirmDeleteSettle(btn.dataset.slug);
+});
+
+async function confirmDeleteSettle(slug) {
+  const ok = confirm(`删除市场 ${slug} 的全部记录？\n将同时删除该市场的所有动作流水，不可恢复。`);
+  if (!ok) return;
+  try {
+    const resp = await fetch("/api/settle?slug=" + encodeURIComponent(slug),
+                              {method: "DELETE"});
+    if (!resp.ok) throw new Error(resp.status);
+    const data = await resp.json();
+    // 立即本地移除，避免等待下一次轮询
+    settleRows = settleRows.filter(r => r.slug !== slug);
+    // 若当前详情弹窗正是被删的 slug，也关掉
+    if ($("modalTitle").textContent.includes(slug)) closeModal();
+    renderSettles();
+  } catch (err) {
+    alert("删除失败：" + err.message);
+  }
+}
+const searchBox = $("mktSearch");
+searchBox.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  const value = searchBox.value.trim();
+  if (!value) return;
+  if (/^\d+$/.test(value)) openMarket("", value);
+  else openMarket(value);
+  searchBox.blur();
+});
+$("settlePrev").addEventListener("click", () => {
+  if (settlePageNo <= 0) return;
+  settlePageNo -= 1;
+  renderSettles();
+});
+$("settleNext").addEventListener("click", () => {
+  settlePageNo += 1;
+  renderSettles();
+});
+$("modalClose").addEventListener("click", closeModal);
+$("modal").addEventListener("click", (ev) => {
+  if (ev.target.id === "modal") closeModal();
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") closeModal();
+});
+
+/* ---------- DryX 实时视图 ---------- */
+
+function setStale(age) {
+  const ok = age != null && age < 5;
+  $("dot").className = "dot " + (ok ? "ok" : "bad");
+  $("stale").textContent = age == null ? "无数据" : `数据 ${age.toFixed(1)}s 前`;
+}
+
+const RULE_DESCRIPTIONS = {
+  dryx_cross100b: "开盘150s内出现≥100s不交叉（首次交叉以开盘为区间起点），且区间内旧领先方ask从未到0.85；交叉发生（<240s）时taker买交叉后的新领先方5份（ask≤0.85）。平注不倍投、不补挂、不对冲，持有到结算，每场一次。北京 08:00-08:59、15:00-15:59 开盘整场暂停（写 dryx_cross100b_skip 事件）。",
+  dryx_burst: "35s内交叉≥2次后等待至135s；随后lead ask连续8拍突破快照均线峰+0.02，taker买lead 5份（ask≤0.95，260s截止）。自身连输倍投已关闭（恒 1 倍平注），未触发场跳过。",
+  dryx_cross10m: "120s后交叉>10次且旧ask高点≤0.68，lead创新高后按均线峰挂maker 5份；成交后挂反向0.08 maker 5份。",
+  dryx_cross15: "交叉≥15次后，新lead均线突破旧lead均线峰，且ask落在0.60–0.70或0.80–0.90才taker买新lead 5份；180s后禁用，每场一次。自身连输3场后下一场x2、连输4场x3，赢或平恢复，未成交场不计。",
+  dryx_jump: "180–238s 内连续两拍 |ΔUp mid|≥0.10 且方向一致，突发方向 ask≤0.60、盘口 spread≤0.03/深度≥5、交叉≥11 时 taker 该方向 5 份；一场一次，同向 10s 去重。自身连输3场后下一场x2、连输4场x3，赢或平恢复，未成交场不计。",
+  dryx_edgejump: "210–240s 内相邻两拍 edge（=|up_mid−0.5|）变化量绝对值落在 0.35–0.45 时，按当时领先方 ask 买入 5 份（ask≤0.95）；一场一次，平注不倍投、不补挂不对冲，受同侧10s去重、同向禁加仓、敞口限制。北京 09:00–09:59、12:00–12:59、19:00–19:59、23:00–23:59 开盘暂停。",
+  dryx_spikeret: "30s 后 5 秒内 |up_mid−down_mid| 跳升≥0.35 且峰值≥0.70 记为尖刺；峰值后 15s 内回落≥0.25；回落后等 mid 翻转（变号），翻转后第一拍买入新领先方 5 份（ask 0.65~0.75，右开）；一场一次，平注不倍投，持有到结算。首拍 ask 不在区间即放弃本场。",
+  dryx_recover55: "30–240s 内任意一侧 mid（非 ask）曾跌到 ≤0.20，记该侧低点时刻；该侧自低点起 30 秒内 mid 回升到 ≥0.55，首次触及 0.55 的那一拍按该侧 ask taker 买入 5 份，持有到结算；每个市场只做一次，平注不倍投，受 240s 末段禁开仓、同侧10s去重、同向禁加仓等既有闸门约束。",
+  dryx_firstcross: "本场第一次交叉发生在 60–90s，且开盘前3拍 |edge|<0.15（EDGECROSS 不激活，避免同侧抢单；20–21点 EDGECROSS 暂停时本规则可独立生效）；交叉后新领先方 mid 首次 ≥0.65 的那一拍按该侧 ask taker 买入 5 份；买入前若出现第二次交叉则本场放弃；240s 前有效、一场一次、平注不倍投，不豁免同侧禁加仓。",
+  dryx_night2159: "仅 21:00–21:59 开盘的场次生效：60s 后 |up−down| 首次 ≥0.35 时，按落后方 ask taker 买入 5 份，持有到结算，一场一次、平注不倍投。风控：本场结算完成后检查当日累计已实现亏损，若 ≥ $4 仅停用本条规则当天剩余场次（其他策略不受影响，次日自动恢复）。",
+  dryx_late290: "每场运行到 290s 起，若领先方（mid 较高一侧）ask 落在 0.75–0.95（尾段未完全定价），立即 taker 买入领先方 5 份并持有到结算；一场一次，平注不倍投、不补挂不对冲。豁免末段240s禁开仓、同侧禁加仓与同侧10s去重（优先于晚段弱规则），仅受 spread≤0.03/深度≥5 闸门约束。",
+  dryx_quiet4rev: "开盘 Up 领先且前 60s 一次交叉都没有；60–120s 内出现第 4 次交叉时，立即 taker 买入 Down 5 份并持有到结算（反向押注）。一场一次，平注不倍投、不补挂不对冲，Down ask≤0.95 且受 spread≤0.03/深度≥5 闸门约束。北京 01:00–02:59、13:00–13:59、19:00–19:59 开盘暂停。",
+  dryx_cross20: "交叉从19次增至20次时锁定当时的lead，taker买该方向基础5份；失败后每2s按原锁定方向重试（每场成交一次）。自身输1-2场仍1倍，连输3/4场后下一场分别2/3倍，赢或平恢复1倍，未触发场跳过。",
+  dryx_dipbuy: "开盘edge≥0.10且前40s出现交叉，在初始落后方挂0.18 maker 5份；成交后挂反向0.65 maker 5份。",
+  dryx_dual25: "135s内任意25s窗口交叉≥5次，Up/Down各挂0.18 maker 5份；一侧成交后另一侧改挂0.75 maker 5份。",
+  dryx_edgecross: "开盘前3拍最高edge≥0.15，且90s窗口内首次交叉，taker买交叉后的新lead（开盘落后方）5份；北京20:00-20:59开盘整场暂停。自身连输2/3/4场后下一场分别2/3/4倍，赢或平恢复1倍，未触发场跳过。",
+  dryx_late15: "230s时交叉≥15且最高均线峰≤0.65；之后新lead破峰并保持10拍，taker买lead 5份（ask≤0.90）。自身连输3场后下一场x2、连输4场x3，赢或平恢复，未成交场不计。",
+  dryx_lead: "主 LEAD 追单（taker 腿）：120s 后领先方 ask ≥0.90 时，按该侧 ask taker 买入领先方（约$1、最少5份），一局一次、平注不倍投，持有到结算；受240s末段禁开仓、同侧10s去重、同向禁加仓等闸门约束。该腿默认关闭（DRYX_LEAD_TAKER_ENABLED=0），实际多由 dryx_lead_ma 的 maker 腿执行。",
+  dryx_lead_ma: "120s后lead ask≥0.85：以lead均线峰值为基准挂maker 5份（低于ask）。0交叉场（锚点=开盘）挂价限定0.80–0.85，带外不挂也不回退taker；交叉场（锚点=末次交叉）直接按均线峰值挂单，不受价格带限制。",
+  dryx_lead_ma_rev: "0交叉且120s后，lead ask峰值向下取整落入0.70–0.76，taker买lead基础5份；不要求当前ask≥0.85。自身连输2场后下一场x2、连输3场x3，赢或平恢复，未成交场不计。",
+  dryx_forecast150s: "预测单（当前唯一下单规则，其它规则整场静默）：本场 60–290s 每 10s 的模型预测折算到 t=300s 目标价（预测价≥开盘目标价→看多买 Up，反之→看空买 Down）。首次出现模型门控 TRADE 时，立即按该方向 taker 5 份（当前 ask）；若 145s 前没有出现 TRADE，则自 145s 起评估最近连续三次「方向一致」的 agreement（门控 SKIP·agreement，145s 前的最近档位也计入，如 130/140/150 三档同向即在 150s 触发），达标时按该 agreement 的预测方向 taker 5 份；145s 之后 TRADE 与连续三次同向 agreement 谁先达标谁先触发。失败共尝试 3 次（间隔 2s），仍失败则放弃本场。每场只成交一次（以先触发的 TRADE / agreement 为准），平注不倍投、不补挂不对冲，持有到结算。已停止原 t=150s 预测分档下单逻辑，全部由该规则接管。不受全局禁行时段限制；仍受日亏损限额、反向拦截等既有风控约束。",
+  dryx_early_edge: "开盘20s内 lead 方先摸到 edge≥0.20（即 lead mid≥0.70），按该侧 ask taker 买 5 份；一局一次，不补仓。北京 00:00–00:59、03:00–03:59、08:00–11:59、17:00–17:59、22:00–22:59 开盘暂停。自身连输2场后下一场x2、连输3场x3，赢或平恢复，未成交场不计。",
+  dryx_open_dn20: "开盘20s内第一拍 Down 领先且 Down ask≥0.55，按该 ask taker 买 Down 5 份；一局一次，不补仓不对冲。北京 06:00–12:59、18:00–20:59 开盘跳过，超过20s才接入只观察。自身连输3场后下一场x2、连输4场x3，赢或平恢复，未成交场不计。",
+  dryx_open_dn69: "开盘15s内 Down 领先、edge≥0.20 且 Down ask>0.70 时，挂 Down @0.48 五份 maker，一局一次、平注不倍投，持有到结算；挂出后 20s 内未成交自动撤单；该规则连输 2 场后当天剩余场次停用，次日恢复。",
+  dryx_open60: "开盘5秒内首拍记录mid/lead/edge且edge=|up_mid−0.5|≥0.20，超时接入只观察；北京08:00-11:59开盘跳过。60–65s内等待有效盘口：开盘lead仍领先、lead mid≥0.55且ask<0.99时按ask买入（基准$1）；超过65s放弃。一场最多一笔，拒单不追单，不补仓不对冲。自身连输3场后下一场x2、连输4场x3，赢或平恢复基准，未成交场不计。",
+  dryx_open45: "开盘第一拍 edge0∈[LO,HI] 且 0 交叉，elapsed≥45s 后若领先方累计均线/该侧开盘首拍 mid ≥ 斜率门槛、lead ask ≤ 上限、盘口 spread≤0.03/深度≥5，则 taker 买 lead 5 份；每场一次，失败按 2s 冷却重试。",
+  dryx_late98: "270s 与 285s 各尝试一次：lead ask ≤ 上限、lead 方向稳定 ≥3s、3s 内涨幅 ≤ 尖峰上限、形态不处于下跌、盘口闸门通过时 taker 买 lead 5 份；FAK 拒单后下一拍立即以最新 ask 重试一次。北京 00:00–00:59 开盘整场暂停。",
+  dryx_stable: "15s记录落后方；15–150s无新交叉，150s后该落后方翻成lead时，taker买5份（ask≤0.85，仍受240s截止限制）。",
+  dryx_start_edge: "开盘30s内edge=|mid−0.5|≥0.40，taker买当前lead 5份（每场一次）。",
+  dryx_zc_late: "0交叉，210–270s间领先幅度≥0.60且lead ask≤0.90，taker买lead 5份（每场一次）。",
+  dryx_zero_cross: "0交叉且满240s、历史ask高点>0.95，挂lead 0.95 maker 5份；15s未成交则撤单。",
+  dryx_many_cross: "交叉次数≥10 且已到 290s 后，按当时领先方 ask taker 买入 5 份（约$1，豁免240s末段禁开仓），一场一次，平注不倍投。",
+  dryx_ma_break: "120s 后出现新交叉、且新领先方均线高于旧领先方均线峰（边际≥0.01）时 taker 买入 $2；同一方向最多 1 笔、累计≤10 份，再买需 ask≥该侧已成交均价（不追跌），并要求近期 spread≤0.10；累计≥3 份后挂反向 0.05 maker 10 份对冲。默认关闭。",
+  dryx_leaddrop: "某侧 mid 在 15s 滚动窗口内从 ≥0.60 的高点崩跌 ≥0.60 时，按反向侧 ask taker 买入 5 份（ask≤0.75，豁免240s末段禁开仓）。默认关闭。",
+  dryx_g_short: "倒V冲高失败反手做空：某侧 mid 在 20s 滚动窗口内峰值 ∈ [0.70, 0.90]，当前 mid 相对峰值回落 ≥0.10 且 ≤0.65 确认倒V，反向 taker 买入 2 份（反向 ask≥0.25，前 180s 内有效，连输 3 场暂停 1 小时）。默认关闭，先 dry-run 验证。",
+  dryx_retrace: "开盘 135s 后仍 0 交叉，领先方 ask 跌破开盘前 5 拍最低价 ≥0.08（明显回调）时，以 1−领先方ask−0.02 的价格挂反向 maker 5 份，等回调成交。",
+  dryx_gapcross: "相邻两次交叉间隔≥100s（至少2次交叉）时，taker 买新领先方 5 份（ask≤0.90，240s 截止）；FAK 拒单后每 2s 抬价 0.03 重试最多 2 次，仍失败则按 ask−0.01 挂 maker 兜底保留 15s；成交后挂反向 0.08 maker 5 份对冲。默认关闭。",
+  dryx_lowedge: "开盘第一拍 edge=|up_mid−0.5|≤0.05（极窄开局），74s 后仍 0 交叉但当前 edge≥0.40（突然选方向）时，按当时领先方 ask taker 买入 $1（ask≤0.88），一场一次。",
+  dryx_ebrk: "开盘首拍 |edge|≥0.09，交叉次数到偶数（≥2）武装；领先方 ask 突破前高并连续 8 拍不破，taker 买入 $1（ask≤0.62）。默认关闭。",
+  dryx_obrk: "交叉次数到奇数（≥3）武装；领先方 ask 突破前高 ≥0.02 并连续 8 拍不破，taker 买入 $1（ask≤0.58）。默认关闭。",
+  dryx_break05: "建仓后领先方 ask 跌破建仓时快照的最低 ask ≥0.02 时，按反向侧 ask taker 买入 5 份（ask≤0.40，只扫便宜的反向）。默认关闭。",
+  dryx_x25: "DUAL25 的双向挂单腿（reason=dryx_x25），成交归因到 dryx_dual25：135s 内任意 25s 窗口交叉≥5 次，Up/Down 各挂 0.18 maker 5 份；一侧成交后另一侧改挂 0.75 maker 5 份。",
+  dryx_cross9: "交叉次数 ≥10 且新领先方突破均线前高时，taker 买入领先方 5 份；反向持仓少于领先方时挂反向 0.05 maker 10 份对冲。v62_27 起停用。",
+  dryx_late_take: "285s 后仍无任何建仓，且领先方 ask<0.95 时，按该侧 ask taker 补单 5 份（约$1，豁免240s末段禁开仓），一场一次。",
+  dryx_lead_flat: "只观察不下单：领先方 ask 连续多拍维持同一价即判为横盘并写入事件，同一横盘段每 10s 心跳补写一次。",
+  dryx_zc_hedge: "ZERO-CROSS 建仓后挂出的反向便宜对冲 maker（归因到 dryx_zero_cross），其成交单独记在 dryx_zc_hedge_fill。",
+  dryx_maker_fill: "未归入dryx_lead_ma的DryX maker成交兜底分类。",
+};
+
+const ruleTooltip = $("ruleTooltip");
+let ruleTooltipFor = "";
+function hideRuleTooltip() {
+  ruleTooltip.classList.add("hidden");
+  ruleTooltipFor = "";
+}
+
+function moveRuleTooltip(ev) {
+  const card = ev.target.closest(".rule-streak-item");
+  if (!card) {
+    hideRuleTooltip();
+    return;
+  }
+  const rule = card.dataset.rule || "";
+  if (rule !== ruleTooltipFor) {
+    ruleTooltip.textContent = rule + "\n" +
+      (RULE_DESCRIPTIONS[rule] || "暂无详细规则说明。");
+    ruleTooltipFor = rule;
+  }
+  ruleTooltip.classList.remove("hidden");
+  const rect = ruleTooltip.getBoundingClientRect();
+  const pad = 10, offset = 14;
+  let left = ev.clientX + offset;
+  let top = ev.clientY + offset;
+  if (left + rect.width > window.innerWidth - pad) left = ev.clientX - rect.width - offset;
+  if (top + rect.height > window.innerHeight - pad) top = ev.clientY - rect.height - offset;
+  ruleTooltip.style.left = Math.max(pad, left) + "px";
+  ruleTooltip.style.top = Math.max(pad, top) + "px";
+}
+
+$("ruleStreaks").addEventListener("mousemove", moveRuleTooltip);
+$("ruleStreaks").addEventListener("mouseleave", hideRuleTooltip);
+
+const PLAN_CLS = {"加仓": "add", "保持": "keep", "保护": "guard", "观察": "watch", "停用": "off"};
+
+function renderRuleStreaks(rows) {
+  $("ruleStreaks").innerHTML = rows.length ? rows.map(r => {
+    const win = r.res === "W";
+    const label = win ? "连赢" : "连输";
+    const mult = Number(r.mult) >= 1 ? Number(r.mult) : 0;
+    const planCls = r.plan_tag ? (PLAN_CLS[r.plan_tag] || "keep") : "";
+    const planHtml = r.plan_tag
+      ? `<span class="plan-tag ${planCls}" title="${esc(r.plan_note || "")}">${esc(r.plan_tag)}</span>`
+      : "";
+    return `<div class="rule-streak-item ${win ? "win" : "loss"}${r.paused_now ? " paused" : ""}"
+                 data-rule="${esc(r.rule)}">
+      <div class="rule-streak-name"><span class="rsn-text">${esc(r.rule_display || r.rule)}</span>${planHtml}</div>
+      <div class="rule-streak-value ${win ? "u" : "d"}">
+        <span>${label}</span><strong>${r.count}</strong><span>场</span>${mult ? `<span class="rule-streak-mult">/x${mult}</span>` : ""}
+      </div>${r.pause ? `<div class="rule-streak-pause">禁：${esc(r.pause)}${r.paused_now ? "（暂停中）" : ""}</div>` : ""}
+    </div>`;
+  }).join("") : '<div class="empty rule-streak-empty">暂无进行中的连赢或连输</div>';
+}
+
+function renderGlobalSkip(wins) {
+  const el = $("globalSkip");
+  if (!el) return;
+  el.textContent = wins && wins.length ? ` · 全局禁行 北京 ${wins.join("、")} 时` : "";
+}
+
+function renderRecentResults(rows) {
+  const box = $("recentResults");
+  if (!box) return;
+  if (!rows || !rows.length) {
+    box.innerHTML = '<span class="rr-empty">—</span>';
+    return;
+  }
+  // 后端已按时间升序返回，从左到右即早 → 晚
+  box.innerHTML = rows.map(r => {
+    const up = r.winner === "Up";
+    const klass = ["rr", up ? "up" : "down",
+                   r.traded ? "" : "skip", r.full === false ? "dim" : ""]
+                  .filter(Boolean).join(" ");
+    const tip = `${r.time}  ${r.slug} → ${r.winner}${r.traded ? "" : "（本场无交易）"}`;
+    return `<span class="${klass}" title="${esc(tip)}">${up ? "&#9650;" : "&#9660;"}</span>`;
+  }).join("");
+}
+
+function renderReverseBlock(rb) {
+  const btn = $("reverseBlockToggle");
+  if (!btn || !rb) return;
+  const on = !!rb.enabled;
+  const prev = rb.prev_winner;
+  const allow = prev === "Up" ? "Down" : (prev === "Down" ? "Up" : "—");
+  btn.classList.toggle("on", on);
+  btn.textContent = on ? `反向拦截 开·放行${allow}` : "反向拦截 关";
+  btn.title = on
+    ? `上一场 ${prev || "?"} 赢 → 本场拦截 ${prev || "?"} 单，只放行 ${allow} 单（点击关闭）`
+    : "反向拦截：开启后，上一场 Up 赢则本场只放行 Down 单，上一场 Down 赢则只放行 Up 单（点击开启）";
+}
+
+// 市场时钟：本地按秒推进「已运行 / 剩余」，并驱动两行背景进度条
+let mkt = null, mktBase = null;
+function updateMarketClock(m) {
+  const start = Number(String(m.slug || "").split("-").pop());
+  mkt = (start > 1e9) ? { start: start, total: 300 } : null;
+  window.__mktStart = mkt ? mkt.start : null;
+  mktBase = { elapsed: Number(m.elapsed) || 0, recvAt: performance.now(), total: 300 };
+  tickMarket();
+}
+function tickMarket() {
+  let e = null, total = 300;
+  if (mkt) { e = Date.now() / 1000 - mkt.start; total = mkt.total; }
+  else if (mktBase) { e = mktBase.elapsed + (performance.now() - mktBase.recvAt) / 1000; total = mktBase.total; }
+  if (e === null) return;
+  e = Math.max(0, Math.min(total, e));
+  const r = total - e;
+  const el = $("elapsed"), rm = $("remaining"), cr = $("clockRow");
+  if (el) el.textContent = Math.floor(e) + "s";
+  if (rm) rm.textContent = Math.ceil(r) + "s";
+  if (cr) {
+    cr.style.setProperty("--p", (e / total * 100).toFixed(2) + "%");
+    cr.style.setProperty("--pr", (r / total * 100).toFixed(2) + "%");
+  }
+}
+setInterval(tickMarket, 1000);
+
+function render(s) {
+  $("clock").textContent = s.now.slice(11);
+  setStale(s.log_age);
+  renderRuleStreaks(s.rule_streaks || []);
+  renderGlobalSkip(s.global_skip_hours || []);
+  renderRecentResults(s.recent_results || []);
+  renderReverseBlock(s.reverse_block);
+
+  const m = s.market;
+  if (!m) {
+    // 没有当前场（引擎未拉到行情/正在换场）：持仓相关字段一并清空，避免显示上一场的旧值
+    $("phase").textContent = "等待新市场";
+    $("slug").textContent = "--";
+    mkt = null; mktBase = null;
+    $("elapsed").textContent = "--";
+    $("remaining").textContent = "--";
+    $("up").textContent = "--";
+    $("down").textContent = "--";
+    $("edge").textContent = "--";
+    $("upShares").textContent = "0";
+    $("downShares").textContent = "0";
+    $("cost").textContent = "$0.00";
+    $("unrealized").textContent = "$0.00";
+    $("unrealized").className = "";
+    $("locks").innerHTML = '<tr><td colspan="6" class="empty">暂无挂单</td></tr>';
+    return;
+  }
+  $("phase").innerHTML = m.phase +
+    (m.stopped ? ' <span class="badge neg">STOP</span>' : "");
+  $("slug").innerHTML = m.slug
+    ? `<a class="ext" href="https://polymarket.com/zh/event/${encodeURIComponent(m.slug)}"
+          target="_blank" rel="noopener noreferrer" title="在 Polymarket 打开">${esc(m.slug)}</a>`
+    : "--";
+  updateMarketClock(m);
+
+  $("up").textContent = fixed(m.up);
+  $("down").textContent = fixed(m.down);
+  $("edge").textContent = fixed(m.edge);
+
+  $("upShares").textContent = m.up_shares;
+  $("downShares").textContent = m.down_shares;
+  $("cost").textContent = "$" + m.cost.toFixed(2);
+  const un = $("unrealized");
+  un.textContent = money(m.unrealized);
+  un.className = cls(m.unrealized);
+
+  const sess = s.session;
+  const sres = sess.streak_res;
+  $("streakLabel").textContent = sres === "L" ? "当前连输" : (sres === "W" ? "当前连赢" : "当前连赢/连输");
+  $("streakVal").textContent = sres
+    ? sess.streak + " 场 /" + (sess.mart_mult || 1) + "倍" : "--";
+  $("streakVal").className = sres === "W" ? "u" : (sres === "L" ? "d" : "");
+  const pnl = $("sessionPnl");
+  pnl.textContent = money(sess.pnl);
+  pnl.className = "big " + cls(sess.pnl);
+  $("sessionCount").textContent = sess.settled + " 场 · 今日 " + money(sess.today_pnl);
+  $("winRate").textContent = sess.win_rate == null ? "--" :
+    (sess.win_rate * 100).toFixed(1) + "% (" + sess.wins + "/" + sess.settled + ")";
+  $("avgPnl").textContent = sess.avg == null ? "--" : money(sess.avg);
+  $("todayFlow").textContent = money(sess.today_taker_cost) + "  /  " + money(sess.today_maker_cost);
+
+  $("locks").innerHTML = s.locks.length ? s.locks.map(l => {
+    const gap = l.gap <= 0 ? '<span class="warn">成交中</span>' :
+      (l.gap < 0.02 ? `<span class="warn">${fixed(l.gap)}</span>` : fixed(l.gap));
+    const act = l.order_id
+      ? `<button class="man-btn" title="撤销该手工挂单" onclick="manualOrder('${l.side}','cancel','${l.order_id}')">取消</button>`
+      : "";
+    return `<tr><td class="${l.side === 'Up' ? 'u' : 'd'}">${l.side}</td>
+      <td>${fixed(l.price, 2)}</td><td>${l.shares}</td><td>${gap}</td>
+      <td><span class="tag lock">${l.reason}</span></td><td>${act}</td></tr>`;
+  }).join("") : '<tr><td colspan="6" class="empty">暂无挂单</td></tr>';
+
+  $("events").innerHTML = s.events.length ? s.events.map((e) => eventRow(e, false)).join("")
+    : '<tr><td colspan="7" class="empty">暂无动作</td></tr>';
+
+  settleRows = s.settles;
+  renderSettles();
+}
+
+function settleRowHtml(r) {
+  const cost = r.cost == null ? null : Number(r.cost);
+  const ratio = cost && cost > 0 && r.pnl != null
+    ? (r.pnl / cost * 100) : null;
+  const ratioText = ratio == null ? "--"
+    : (ratio >= 0 ? "+" : "") + ratio.toFixed(1) + "%";
+  const wCls = r.winner === "Up" ? "u" : (r.winner === "Down" ? "d" : "");
+  return `<tr><td>${r.time}</td>
+      <td><a class="mkt" data-slug="${esc(r.slug)}" title="查看动作流水">${esc(r.slug)}</a>
+        <button class="traj-btn" data-slug="${esc(r.slug)}" type="button"
+          title="查看该市场的价格轨迹">轨迹</button><span class="cross-tag"
+          title="本场 Up/Down 交叉次数">×${r.crosses ?? 0}</span>${
+          r.idle ? `<span class="idle-tag" title="本场无任何成交">无交易</span>` : ""}
+        <button class="del-btn" data-slug="${esc(r.slug)}" type="button"
+          title="删除该市场全部记录（含动作流水）" aria-label="删除">×</button></td>
+      <td class="${wCls}">${r.winner}</td>
+      <td>${cost == null ? "--" : "$" + cost.toFixed(2)}</td>
+      <td class="${cls(r.pnl)}">${money(r.pnl)}</td>
+      <td>${r.crosses ?? 0}</td>
+      <td class="${cls(r.pnl)}">${ratioText}</td>
+      <td class="${r.reversal === false ? "u" : ""}"
+        title="初始 ${esc(r.initial_side || "--")} → 收盘 ${esc(r.winner || "--")}">${
+        r.reversal == null ? "--" : (r.reversal ? "是" : "否")}</td>
+      <td>${r.stopped ? "是" : "否"}</td></tr>`;
+}
+
+function renderSettles() {
+  const total = settleRows.length;
+  const pages = Math.max(1, Math.ceil(total / SETTLE_PAGE_SIZE));
+  if (settlePageNo > pages - 1) settlePageNo = pages - 1;
+  const start = settlePageNo * SETTLE_PAGE_SIZE;
+  const rows = settleRows.slice(start, start + SETTLE_PAGE_SIZE);
+  $("settles").innerHTML = rows.length ? rows.map(settleRowHtml).join("")
+    : '<tr><td colspan="9" class="empty">还没有结算记录</td></tr>';
+  $("settlePage").textContent = total
+    ? `第 ${settlePageNo + 1}/${pages} 页 · ${total} 条` : "";
+  $("settlePrev").disabled = settlePageNo <= 0;
+  $("settleNext").disabled = settlePageNo >= pages - 1;
+}
+
+let _loadInflight = false;
+async function load() {
+  if (_loadInflight) return;   // 上一拍未返回则不再叠加，避免请求堆积把浮窗挤超时
+  _loadInflight = true;
+  // 请求超时兜底：服务重启瞬间的挂起请求不能永久占住 inflight，否则页面停在占位状态
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 10000);
+  try {
+    const resp = await fetch("/api/state", {cache: "no-store", signal: ac.signal});
+    if (!resp.ok) throw new Error(resp.status);
+    render(await resp.json());
+  } catch (err) {
+    setStale(null);
+  } finally {
+    clearTimeout(timer);
+    _loadInflight = false;
+  }
+}
+
+/* ---------- 策略参数 ---------- */
+
+const DRYX_SPEC = [
+  ["DRYX_MIN_SECONDS", "锚点后等待（秒）", 1],
+  ["DRYX_ASK_MIN", "触发 ask 门槛", 0.01],
+  ["DRYX_LEAD_TAKER_MIN_ASK", "LEAD taker 价格下限（默认0.90，低于则追单不触发；0=关）", 0.01],
+  ["DRYX_MANUAL_ENABLED", "手工下单开关（1=开，0=关）", 1],
+  ["DRYX_MANUAL_MAKER_SHARES", "手工 M5 挂单份数（默认5）", 1],
+  ["DRYX_MANUAL_TAKER_USD", "手工 T$1 市价金额（默认1美元）", 0.5],
+  ["DRYX_MANUAL_LOW_ASK", "手工 M5 低价阈值（低于该价改用低档份数，默认0.05）", 0.01],
+  ["DRYX_MANUAL_MAKER_SHARES_LOW", "手工 M5 低档份数（价格低于阈值时，默认10）", 1],
+  ["DRYX_SHARES", "每笔份数", 1],
+  ["DRYX_LEAD_LOW_MAKER", "LEAD 低吸·不追高改挂便宜 maker（1开/0关=旧taker）", 1],
+  ["DRYX_LEAD_LOW_PRICE", "LEAD 低吸·挂单价（默认0.55，等假摔砸价成交）", 0.01],
+  ["DRYX_LEAD_LOW_SHARES", "LEAD 低吸·份数（默认5）", 1],
+  ["DRYX_LEAD_TAKER_ENABLED", "LEAD 追高 taker 总开关（0=关闭，实测负期望）", 1],
+  ["DRYX_RETRY_SECONDS", "失败重试间隔（秒）", 1],
+  ["DRYX_MAKER_ASK_GAP", "兜底挂单价 = 当前lead ask − 该价差（post-only）", 0.01],
+  ["DRYX_MAKER_SHARES", "兜底挂单份数（maker≥5）", 1],
+  ["DRYX_ZERO_CROSS_ENABLED", "0交叉强趋势挂单开关（1开/0关）", 1],
+  ["DRYX_ZERO_CROSS_SECONDS", "0交叉强趋势·开盘后等待秒数", 1],
+  ["DRYX_ZERO_CROSS_HIGH_ASK", "0交叉强趋势·历史前高须大于", 0.01],
+  ["DRYX_ZERO_CROSS_PRICE", "0交叉强趋势·领先方 maker 价格", 0.01],
+  ["DRYX_ZERO_CROSS_SHARES", "0交叉强趋势·领先方份数（maker≥5）", 1],
+  ["DRYX_ZERO_CROSS_HOLD_SECONDS", "0交叉强趋势·挂单保留秒数（超时未成交即撤单停止）", 1],
+  ["DRYX_LATE_TAKE_ENABLED", "末段无建仓补单开关（1开/0关）", 1],
+  ["DRYX_LATE_TAKE_SECONDS", "末段补单·起始秒数", 1],
+  ["DRYX_LATE_TAKE_MAX_ASK", "末段补单·领先方 ask 须低于", 0.01],
+  ["DRYX_LATE_TAKE_USD", "末段补单·taker 预算（最低 $1）", 0.1],
+  ["DRYX_LATE_TAKE_IGNORE_CUTOFF", "末段补单·豁免240s末段禁开仓（默认1）", 1],
+  ["DRYX_LATE98_ENABLED", "末段98%追击开关（270s/285s 各一次：谁lead就 taker lead 5份，ask≤0.80）", 1],
+  ["DRYX_LATE98_SECONDS", "末段98%追击·第一段起始秒数", 1],
+  ["DRYX_LATE98_SECONDS2", "末段98%追击·第二段起始秒数（默认285，末段共2次）", 1],
+  ["DRYX_LATE98_MAX_ASK", "末段98%追击·lead ask 须 ≤（默认0.80）", 0.01],
+  ["DRYX_LATE98_SHARES", "末段98%追击·taker 份数", 1],
+  ["DRYX_LATE98_SHAPE_CHECK", "末段98%追击·不追下跌过滤（1开/0关）", 1],
+  ["DRYX_LATE98_SHAPE_TICKS", "末段98%追击·形态对比拍数（默认3）", 1],
+  ["DRYX_LATE98_MIN_STABLE_SECONDS", "末段98%追击·lead 需连续稳定秒数（默认3，0=关）", 1],
+  ["DRYX_LATE98_SPIKE_CHECK", "末段98%追击·尖峰过滤（1开/0关）", 1],
+  ["DRYX_LATE98_SPIKE_SECONDS", "末段98%追击·尖峰观察窗口秒数（默认2）", 1],
+  ["DRYX_LATE98_SPIKE_MAX_RISE", "末段98%追击·窗口内涨幅上限（超过视为诱多，默认0.30）", 0.01],
+  ["DRYX_LATE98_MIN_STABLE_TICKS", "末段98%追击·lead 已连续稳定拍数（默认13拍≈6.5s；0=关）", 1],
+  ["DRYX_MART_ENABLED", "连输倍投·总开关（BURST/EDGECROSS/CROSS20各按自身连输，其他规则按全局连输）", 1],
+  ["DRYX_MART_MAX_MULT", "其他规则·倍率上限（BURST/EDGECROSS/CROSS20独立递增，不受此上限）", 1],
+  ["DRYX_MART_START_SHIFT", "倍投·起倍连输场数后移（1=输2场才起倍，0=原口径）", 1],
+  ["DRYX_MART_GLOBAL_ENABLED", "全局连输倍投开关（0=暂停全局，仅规则自身连输倍投生效）", 1],
+  ["DRYX_BURST_MART_ENABLED", "BURST 自身连输倍投开关（0=恒1倍）", 1],
+  ["DRYX_MART_T1_AFTER", "连输倍投·08-12点起倍连输场次（默认3）", 1],
+  ["DRYX_MART_T2_AFTER", "连输倍投·12-16点起倍连输场次（默认2）", 1],
+  ["DRYX_MART_T3_AFTER", "连输倍投·16-20点起倍连输场次（默认4）", 1],
+  ["DRYX_MART_T4_AFTER", "连输倍投·20-24点起倍连输场次（默认5）", 1],
+  ["DRYX_MART_T5_AFTER", "连输倍投·00-08点起倍连输场次（默认4）", 1],
+  ["DRYX_LATE98_IGNORE_CUTOFF", "末段98%追击·豁免240s禁开仓（1是/0否）", 1],
+  ["DRYX_STABLE_ENABLED", "稳定单边反转·开关（15s落后方，15~150s无新交叉 → 150s后新交叉 taker 5份）", 1],
+  ["DRYX_STABLE_SECONDS", "稳定单边反转·快照起点秒数（默认15）", 1],
+  ["DRYX_STABLE_LOCK_SECONDS", "稳定单边反转·无交叉窗口终点/触发起点（默认150）", 1],
+  ["DRYX_STABLE_MAX_ASK", "稳定单边反转·ask 上限（默认0.85，超过不买）", 0.01],
+  ["DRYX_STABLE_SHARES", "稳定单边反转·taker 份数（默认5）", 1],
+  ["DRYX_LEADDROP_ENABLED", "lead崩跌·开关（某侧15s内自高点回落≥0.60 → taker 反向5份）", 1],
+  ["DRYX_LEADDROP_WINDOW", "lead崩跌·滚动窗口秒数（默认15）", 1],
+  ["DRYX_LEADDROP_DELTA", "lead崩跌·峰谷落差门槛（默认0.60）", 0.01],
+  ["DRYX_LEADDROP_MIN_PEAK", "lead崩跌·窗口内高点须≥（默认0.60）", 0.01],
+  ["DRYX_LEADDROP_MAX_ASK", "lead崩跌·反向ask上限（默认0.75，超过不追）", 0.01],
+  ["DRYX_LEADDROP_SHARES", "lead崩跌·taker 份数（默认5）", 1],
+  ["DRYX_GSHORT_ENABLED", "G-SHORT倒V冲高失败·开关（20s内峰值0.70-0.90回落≥0.10且≤0.65→反向2份）", 1],
+  ["DRYX_GSHORT_PEAK_MIN", "G-SHORT·峰值下限（默认0.70）", 0.01],
+  ["DRYX_GSHORT_PEAK_MAX", "G-SHORT·峰值上限（默认0.90）", 0.01],
+  ["DRYX_GSHORT_DROP", "G-SHORT·回落幅度（默认0.10）", 0.01],
+  ["DRYX_GSHORT_DROP_SECONDS", "G-SHORT·回落窗口秒数（默认20）", 1],
+  ["DRYX_GSHORT_KEEP_MIN", "G-SHORT·确认条件mid≤（默认0.65）", 0.01],
+  ["DRYX_GSHORT_MAX_SECONDS", "G-SHORT·触发截止秒数（默认180）", 1],
+  ["DRYX_GSHORT_MIN_PRICE", "G-SHORT·反向买入最低价（默认0.25）", 0.01],
+  ["DRYX_GSHORT_SHARES", "G-SHORT·taker 份数（默认2）", 1],
+  ["DRYX_GSHORT_LOSS_STREAK", "G-SHORT·连输暂停阈值（默认3）", 1],
+  ["DRYX_GSHORT_PAUSE_HOURS", "G-SHORT·暂停时长小时（默认1）", 0.5],
+  ["DRYX_MANY_CROSS_ENABLED", "多次交叉末段 taker 开关（1开/0关）", 1],
+  ["DRYX_MANY_CROSS_CROSSES", "多次交叉末段·交叉次数须 ≥", 1],
+  ["DRYX_MANY_CROSS_SECONDS", "多次交叉末段·起始秒数", 1],
+  ["DRYX_MANY_CROSS_USD", "多次交叉末段·taker 预算（最低 $1）", 0.1],
+  ["DRYX_MANY_CROSS_IGNORE_CUTOFF", "多次交叉末段·豁免240s禁开仓（默认1）", 1],
+  ["DRYX_DUAL25_ENABLED", "双开25s窗口·开关（135s内任意25s≥5次交叉 → Up/Down各maker0.25×5）", 1],
+  ["DRYX_DUAL25_MAX_SECONDS", "双开25s窗口·监测截止秒数（默认135）", 1],
+  ["DRYX_DUAL25_WINDOW", "双开25s窗口·滚动窗口秒数（默认25）", 1],
+  ["DRYX_DUAL25_CROSSES", "双开25s窗口·窗口内交叉次数门槛（默认5）", 1],
+  ["DRYX_DUAL25_PRICE", "双开25s窗口·两侧挂单价（默认0.25）", 0.01],
+  ["DRYX_DUAL25_SHARES", "双开25s窗口·每侧份数（默认5）", 1],
+  ["DRYX_DUAL25_CANCEL_SECONDS", "双开25s窗口·触发交叉后该秒数内未成交则撤单（默认60，0=不撤）", 1],
+  ["DRYX_X25_HEDGE_ENABLED", "DUAL25对冲切换·开关（一侧0.18成交后 撤另一侧0.18 改挂0.75锁0.07）", 1],
+  ["DRYX_X25_HEDGE_PRICE", "DUAL25对冲切换·对冲侧挂单价（默认0.75）", 0.01],
+  ["DRYX_X25_HEDGE_SHARES", "DUAL25对冲切换·对冲份数（默认5）", 1],
+  ["DRYX_RETRACE_ENABLED", "RETRACE回落反向·开关（135s后0交叉，lead ask跌破开盘前5拍最低 → 反向maker；默认关闭）", 1],
+  ["DRYX_RETRACE_SECONDS", "RETRACE回落反向·最早触发秒数（默认135）", 1],
+  ["DRYX_RETRACE_OFFSET", "RETRACE回落反向·挂单价偏移 1-lead_ask-offset（默认0.02）", 0.01],
+  ["DRYX_RETRACE_SHARES", "RETRACE回落反向·份数（默认5）", 1],
+  ["DRYX_RETRACE_MIN_DROP", "RETRACE回落反向·跌幅门槛（lead须比开盘前5拍最低低≥该值，默认0.08）", 0.01],
+  ["DRYX_LATE15_ENABLED", "晚段15交叉·开关（230s时交叉≥15且最高均线峰≤0.65 → 新lead破峰10拍 taker5）", 1],
+  ["DRYX_LATE15_ARM_SECONDS", "晚段15交叉·判定/快照秒数（默认230）", 1],
+  ["DRYX_LATE15_CROSSES", "晚段15交叉·判定交叉次数门槛（默认15）", 1],
+  ["DRYX_LATE15_PEAK_MAX", "晚段15交叉·最高均线峰上限（默认0.65）", 0.01],
+  ["DRYX_LATE15_HOLD_TICKS", "晚段15交叉·突破后连续保持拍数（默认10）", 1],
+  ["DRYX_LATE15_SHARES", "晚段15交叉·taker 份数（默认5）", 1],
+  ["DRYX_LATE15_MAX_ASK", "晚段15交叉·成交 ask 上限（默认0.90，高于此价不追）", 0.01],
+  ["DRYX_LATE15_IGNORE_CUTOFF", "晚段15交叉·豁免240s末段禁开仓（1开/0关）", 1],
+  ["DRYX_CROSS9_ENABLED", "交叉>N 突破均线前高 taker+对冲 开关（1开/0关）", 1],
+  ["DRYX_CROSS9_CROSSES", "交叉次数须大于（默认 9，即 ≥10 次）", 1],
+  ["DRYX_CROSS9_SHARES", "领先方 taker 份数", 1],
+  ["DRYX_CROSS9_HEDGE_GAP", "对冲价 = 1 − 成交价 − 该值", 0.01],
+  ["DRYX_CROSS9_HEDGE_SHARES", "对冲 maker 份数（价≥0.1 时）", 1],
+  ["DRYX_CROSS9_HEDGE_MIN_USD", "对冲价<0.1 时按最低金额折算份数", 0.1],
+  ["DRYX_ZC_HEDGE_ENABLED", "无交叉120s建仓后反向对冲 开关（1开/0关）", 1],
+  ["DRYX_ZC_HEDGE_MID_PRICE", "建仓价≤该值留 GAP_LO，否则留 GAP_HI", 0.01],
+  ["DRYX_ZC_HEDGE_MAX_PRICE", "建仓价>该值不对冲", 0.01],
+  ["DRYX_ZC_HEDGE_GAP_LO", "对冲价 = 1 − 建仓价 − 该值（建仓价≤MID）", 0.01],
+  ["DRYX_ZC_HEDGE_GAP_HI", "对冲价 = 1 − 建仓价 − 该值（建仓价>MID）", 0.01],
+  ["DRYX_ZC_HEDGE_SHARES", "对冲 maker 份数", 1],
+  ["DRYX_BREAK05_ENABLED", "领先跌破建仓最低ask 反向扫单 开关（1开/0关）", 1],
+  ["DRYX_BREAK05_THRESHOLD", "【已停用】改用建仓快照的领先方最低ask，不再使用该固定值", 0.01],
+  ["DRYX_BREAK05_SHARES", "反向 taker 份数", 1],
+  ["DRYX_BREAK05_HEDGE_ENABLED", "BREAK05成交后挂反向对冲maker开关（1开/0关）", 1],
+  ["DRYX_BREAK05_HEDGE_GAP", "对冲挂单价 = 1 − taker ask − 该价差（默认0.10）", 0.01],
+  ["DRYX_MA_BREAK_ENABLED", "120s后新交叉:新lead分段均线实时值破交叉前均线历史最高点 taker $2（持续监控/同交叉仅1次）开关（1开/0关）", 1],
+  ["DRYX_MA_BREAK_SECONDS", "时间门槛：elapsed≥该值且其后发生过交叉（默认120）", 1],
+  ["DRYX_MA_BREAK_USD", "第1笔 taker 名义金额（基准，默认2）", 1],
+  ["DRYX_MA_BREAK_MULT", "倍增系数：第n笔 = 基准×该值^(n-1)（默认2 → 2/4/8/16…）", 1],
+  ["DRYX_MA_BREAK_MAX_USD", "单笔金额上限（0=不限）", 1],
+  ["DRYX_DIPBUY_ENABLED", "低吸：初始偏离≥阈值+有交叉→初始落后方 maker（1开/0关）", 1],
+  ["DRYX_DIPBUY_EDGE_MIN", "低吸·开盘第一拍 |mid-0.5| 门槛（默认0.10）", 0.01],
+  ["DRYX_DIPBUY_PRICE", "低吸·maker 挂单价（默认0.18）", 0.01],
+  ["DRYX_DIPBUY_SHARES", "低吸·maker 份数（默认5）", 1],
+  ["DRYX_DIPBUY_CROSS_WINDOW", "低吸·交叉须发生在开盘前该秒数内（默认40，超时本场不激活）", 1],
+  ["DRYX_DIPBUY_CANCEL_SECONDS", "低吸·挂单到该秒数未成交则撤单（默认175）", 1],
+  ["DRYX_DIPBUY_EARLY_CANCEL_ASK", "低吸·反向ask低于该值提前撤单（默认0.30，0=关闭）", 0.01],
+  ["DRYX_LEAD_FLAT_TICKS", "lead方ask连续同价拍数判横盘·只监测（默认5，0.25s/拍）", 1],
+  ["DRYX_EBRK_ENABLED", "交叉偶数规则·lead突破追买 开关（1开/0关）", 1],
+  ["DRYX_EBRK_EDGE_MIN", "EBRK·开盘第一拍 |mid-0.5| 门槛（默认0.09）", 0.01],
+  ["DRYX_EBRK_CROSSES", "EBRK·交叉次数下限（默认2，武装点为≥该值的偶数：2/4/6…）", 1],
+  ["DRYX_EBRK_HOLD_TICKS", "EBRK·突破后连续不破拍数（默认8，0.25s/拍）", 1],
+  ["DRYX_EBRK_USD", "EBRK·taker 名义金额（默认$1）", 0.5],
+  ["DRYX_OBRK_ENABLED", "奇交叉规则·新lead突破追买 开关（1开/0关）", 1],
+  ["DRYX_OBRK_CROSSES", "OBRK·交叉次数下限（默认3，武装点为≥该值的奇数：3/5/7…）", 2],
+  ["DRYX_OBRK_HOLD_TICKS", "OBRK·突破后连续不破拍数（默认8，0.25s/拍）", 1],
+  ["DRYX_OBRK_USD", "OBRK·taker 名义金额（默认$1）", 0.5],
+  ["DRYX_GAPCROSS_MAX_ELAPSED", "GAPCROSS·触发截止秒数（默认240，超过不再开新taker）", 5],
+  ["DRYX_TAKER_CUTOFF_SECONDS", "末段禁开仓·全规则 taker 截止秒数（默认240，0=关闭）", 5],
+  ["DRYX_MA_BREAK_SPREAD_MAX", "MA-BREAK 价差持续过滤·阈值（默认0.10，0=关闭）", 0.01],
+  ["DRYX_MA_BREAK_SPREAD_SECONDS", "MA-BREAK 价差持续过滤·回溯秒数（默认4，0=关闭）", 1],
+  ["DRYX_DIPBUY_HEDGE_ENABLED", "低吸反向对冲开关（低吸成交挂反向maker，1开/0关）", 1],
+  ["DRYX_DIPBUY_HEDGE_PRICE", "低吸反向对冲·maker 挂单价（默认0.65）", 0.01],
+  ["DRYX_DIPBUY_HEDGE_SHARES", "低吸反向对冲·maker 份数（默认5）", 1],
+  ["DRYX_BREAK05_MIN_BREACH", "BREAK05·最小破位幅度（默认0.10，低于此值视为插针不触发）", 0.01],
+  ["DRYX_BREAK05_MAX_ASK", "BREAK05·反向扫单 ask 上限（默认0.40，只扫便宜的反向）", 0.01],
+  ["DRYX_EBRK_MAX_ASK", "EBRK·成交 ask 上限（默认0.62，高于此价不扫）", 0.01],
+  ["DRYX_OBRK_MAX_ASK", "OBRK·成交 ask 上限（默认0.60，高于此价不扫）", 0.01],
+  ["DRYX_OBRK_MIN_BREACH", "OBRK·最小破峰幅度（默认0.02，须高于均线峰此值才算突破）", 0.01],
+  ["DRYX_GAPCROSS_MIN_CROSSES", "GAPCROSS·最小交叉次数（默认2，避免首次交叉被当作大间隔）", 1],
+  ["DRYX_SIDE_DEDUP_SECONDS", "同向去重·秒数（默认10，同方向刚成交则其他规则让路，0=关闭）", 1],
+  ["DRYX_SAME_SIDE_NO_ADD", "跨规则同侧禁加仓（本场该侧已成交或已挂单后，其它规则不再同侧买入；同规则分段允许）", 1],
+  ["DRYX_NO_AVERAGE_DOWN", "禁止向下摊平开关（1开：已有持仓且mid低于均价则不加仓/0关）", 1],
+  ["DRYX_NO_AVERAGE_DOWN_EPS", "禁止向下摊平·容差（默认0.02，mid 须低于均价此值才拦）", 0.01],
+  ["DRYX_START_EDGE_ENABLED", "开盘高偏离·开关（1开/0关）", 1],
+  ["DRYX_START_EDGE_SECONDS", "开盘高偏离·判定截止秒数", 1],
+  ["DRYX_START_EDGE_MIN", "开盘高偏离·edge 阈值", 0.01],
+  ["DRYX_START_EDGE_SHARES", "开盘高偏离·份数", 1],
+  ["DRYX_EDGECROSS_ENABLED", "EDGECROSS交叉反转·开关（开盘前3拍最高edge≥阈值 且窗口内首次交叉 → taker开盘落后方）", 1],
+  ["DRYX_EDGECROSS_MIN_EDGE", "EDGECROSS交叉反转·开盘前3拍最高edge门槛（默认0.15）", 0.01],
+  ["DRYX_EDGECROSS_SECONDS", "EDGECROSS交叉反转·首次交叉须在该秒数内+触发窗口（默认90）", 1],
+  ["DRYX_EDGECROSS_SHARES", "EDGECROSS交叉反转·份数（默认5）", 1],
+  ["DRYX_BURST_ENABLED", "BURST密集交叉后突破·开关（35s内crosses≥2→沉寂到135s→lead ask连续破ma_peak快照）", 1],
+  ["DRYX_BURST_ARM_SECONDS", "BURST·武装窗口秒数（默认35）", 1],
+  ["DRYX_BURST_ARM_CROSSES", "BURST·武装所需crosses阈值（默认≥2，回测正收益）", 1],
+  ["DRYX_BURST_SETTLE_SECONDS", "BURST·沉寂确认边界秒数（默认135）", 1],
+  ["DRYX_BURST_CUTOFF_SECONDS", "BURST·最晚触发截止秒数（默认260）", 1],
+  ["DRYX_BURST_BREAK_EDGE", "BURST·突破阈值ask须高于基线+该值（默认0.02）", 0.01],
+  ["DRYX_BURST_BREAK_TICKS", "BURST·连续突破拍数（默认8）", 1],
+  ["DRYX_BURST_MAX_ASK", "BURST·ask上限避免极端高位taker（默认0.95）", 0.01],
+  ["DRYX_BURST_SHARES", "BURST·taker份数（默认5）", 1],
+  ["DRYX_LOWEDGE_ENABLED", "低偏离补单·开关", 1],
+  ["DRYX_LOWEDGE_INIT_MAX", "低偏离补单·开盘首拍 edge 上限", 0.01],
+  ["DRYX_LOWEDGE_SECONDS", "低偏离补单·最早判定秒数", 1],
+  ["DRYX_LOWEDGE_EDGE", "低偏离补单·触发 edge", 0.01],
+  ["DRYX_LOWEDGE_USD", "低偏离补单·名义金额", 1],
+  ["DRYX_LOWEDGE_MAX_ASK", "低偏离补单·成交 ask 上限（默认0.88，高于此价不追）", 0.01],
+  ["DRYX_OPEN45_ENABLED", "开盘窄偏离+0交叉45s强斜率·开关（1开/0关）", 1],
+  ["DRYX_OPEN45_EDGE_LO", "OPEN45·开盘首拍 edge 下限（默认0.09）", 0.01],
+  ["DRYX_OPEN45_EDGE_HI", "OPEN45·开盘首拍 edge 上限（默认0.15）", 0.01],
+  ["DRYX_OPEN45_SECONDS", "OPEN45·0交叉后最早判定秒数（默认45）", 1],
+  ["DRYX_OPEN45_SLOPE_MIN", "OPEN45·领先方均线斜率门槛（均线/开盘首拍mid，默认1.3）", 0.01],
+  ["DRYX_OPEN45_SHARES", "OPEN45·taker 份数（默认5）", 1],
+  ["DRYX_OPEN45_MAX_ASK", "OPEN45·ask 上限（默认0.85，超过不追）", 0.01],
+  ["DRYX_OPEN60_ENABLED", "OPEN60（开盘5秒edge快照→60–65s lead确认，基准$1+自身连输倍投）·开关", 1],
+  ["DRYX_OPEN60_SNAPSHOT_SECONDS", "OPEN60·开盘快照截止秒数（默认5，超时接入只观察）", 1],
+  ["DRYX_OPEN60_MIN_EDGE", "OPEN60·开盘 |up_mid−0.5| 下限（默认0.20）", 0.01],
+  ["DRYX_OPEN60_SECONDS", "OPEN60·入场窗口开始秒数（默认60）", 1],
+  ["DRYX_OPEN60_ENTRY_DEADLINE", "OPEN60·入场截止秒数（默认65，超过放弃）", 1],
+  ["DRYX_OPEN60_MIN_MID", "OPEN60·确认时 lead mid 下限（默认0.55）", 0.01],
+  ["DRYX_OPEN60_MAX_ASK", "OPEN60·确认时 ask 上限（默认0.99，必须小于）", 0.01],
+  ["DRYX_OPEN60_USD", "OPEN60·基准 taker 名义金额（默认$1，连输3场后按倍率放大）", 1],
+  ["DRYX_OPEN_DN_ENABLED", "OPEN-DN20（开盘20s内首拍Down领先且ask≥0.55→买Down 5份）·开关", 1],
+  ["DRYX_OPEN_DN_SECONDS", "OPEN-DN20·首拍判定截止秒数（默认20，超时接入只观察）", 1],
+  ["DRYX_OPEN_DN_MIN_ASK", "OPEN-DN20·Down ask 下限（默认0.55）", 0.01],
+  ["DRYX_OPEN_DN_SHARES", "OPEN-DN20·基准 taker 份数（默认5，连输3场后按倍率放大）", 1],
+  ["DRYX_OPENDN69_WINDOW_SECONDS", "OPEN-DN69·开盘判定窗口秒数（默认15）", 1],
+  ["DRYX_OPENDN69_MIN_EDGE", "OPEN-DN69·最小 edge（默认0.20，|mid-0.5|）", 0.01],
+  ["DRYX_OPENDN69_MIN_ASK", "OPEN-DN69·Down ask 下限（默认0.70，须大于）", 0.01],
+  ["DRYX_OPENDN69_PRICE", "OPEN-DN69·Down 挂单价（默认0.48）", 0.01],
+  ["DRYX_OPENDN69_SHARES", "OPEN-DN69·Down 挂单份数（默认5）", 1],
+  ["DRYX_OPENDN69_CANCEL_SECONDS", "OPEN-DN69·未成交撤单秒数（默认20）", 1],
+  ["DRYX_OPENDN69_PAUSE_STREAK", "OPEN-DN69·连输几场当天停用（默认2）", 1],
+  ["DRYX_EARLY_EDGE_ENABLED", "EARLY-EDGE（开盘20s内lead首触edge≥0.2→买lead 5份·02/08-12/17点暂停）·开关", 1],
+  ["DRYX_EARLY_EDGE_SECONDS", "EARLY-EDGE·首触判定截止秒数（默认20）", 1],
+  ["DRYX_EARLY_EDGE_EDGE", "EARLY-EDGE·lead 侧 edge 门槛（默认0.20）", 0.01],
+  ["DRYX_EARLY_EDGE_SHARES", "EARLY-EDGE·基准 taker 份数（默认5，连输3场后按倍率放大）", 1],
+  ["DRYX_MAKER_PRICE", "taker被拒后改挂 maker 价格", 0.01],
+  ["DRYX_TAKER_REJECT_MAKER", "taker被拒后补挂 maker 开关（0=不挂，0.95 负期望）", 1],
+  ["DRYX_LEAD_MA_MAKER_MIN", "LEAD-MA maker 挂价下限（默认0.80，仅0交叉场生效）", 0.01],
+  ["DRYX_LEAD_MA_MAKER_MAX", "LEAD-MA maker 挂价上限（默认0.85，仅0交叉场生效）", 0.01],
+  ["DRYX_LEAD_MA_REV_ENABLED", "LEAD-MA-REV 同向 taker 开关（0交叉120s后，lead ask峰值落入区间则买lead）", 1],
+  ["DRYX_LEAD_MA_REV_MIN", "LEAD-MA-REV·lead ask峰值下限（默认0.70）", 0.01],
+  ["DRYX_LEAD_MA_REV_MAX", "LEAD-MA-REV·lead ask峰值上限（默认0.76）", 0.01],
+  ["DRYX_ZC_LATE_ENABLED", "ZC-LATE·0交叉末段追击开关（1开/0关）", 1],
+  ["DRYX_ZC_LATE_START", "ZC-LATE·最早判定秒数（默认210）", 1],
+  ["DRYX_ZC_LATE_END", "ZC-LATE·最晚判定秒数（默认270）", 1],
+  ["DRYX_ZC_LATE_MIN_DIFF", "ZC-LATE·领先幅度 up-down 下限（默认0.60）", 0.01],
+  ["DRYX_ZC_LATE_MAX_ASK", "ZC-LATE·lead ask 上限（默认0.90，超过不追）", 0.01],
+  ["DRYX_ZC_LATE_SHARES", "ZC-LATE·taker 份数（默认5）", 1],
+  ["DRYX_LEAD_HOLD_GUARD", "120s追买·仓位护栏（1开：lead已有仓位不追）", 1],
+  ["DRYX_LEAD_HEDGE_ENABLED", "120s追买·反向对冲开关", 1],
+  ["DRYX_LEAD_HEDGE_MAX_PRICE", "追买均价≤此值才挂对冲", 0.01],
+  ["DRYX_LEAD_HEDGE_PRICE", "追买对冲·挂单价", 0.01],
+  ["DRYX_LEAD_HEDGE_SHARES", "追买对冲·份数", 1],
+  ["DRYX_GAPCROSS_ENABLED", "长间隔交叉·开关", 1],
+  ["DRYX_GAPCROSS_SECONDS", "长间隔交叉·间隔秒数门槛", 1],
+  ["DRYX_GAPCROSS_SHARES", "长间隔交叉·taker 份数", 1],
+  ["DRYX_GAPCROSS_MAKER_FALLBACK", "长间隔交叉·FAK无深度改挂maker兜底（1开）", 1],
+  ["DRYX_GAPCROSS_MAKER_OFFSET", "长间隔交叉·兜底挂单价=ask-该值（默认0.01）", 0.01],
+  ["DRYX_GAPCROSS_MAKER_HOLD", "长间隔交叉·兜底挂单保留秒数（默认15）", 1],
+  ["DRYX_GAPCROSS_RETRY_BUMP", "长间隔交叉·重试抬价（默认0.03）", 0.01],
+  ["DRYX_GAPCROSS_HEDGE_PRICE", "长间隔交叉·对冲挂单价", 0.01],
+  ["DRYX_GAPCROSS_HEDGE_SHARES", "长间隔交叉·对冲份数", 1],
+  ["DRYX_CROSS100B_ENABLED", "CROSS100B（≥100s不交叉→taker新lead 5份，平注）·开关", 1],
+  ["DRYX_CROSS100B_GAP_SECONDS", "CROSS100B·相邻交叉最小间隔秒数（首次交叉以开盘为起点，默认100）", 1],
+  ["DRYX_CROSS100B_T1_MAX_SECONDS", "CROSS100B·区间起点上限秒数（默认150）", 1],
+  ["DRYX_CROSS100B_OLD_LEAD_MAX_ASK", "CROSS100B·旧lead区间最高有效ask上限（严格小于，默认0.85）", 0.01],
+  ["DRYX_CROSS100B_OLD_LEAD_BREACH_SECONDS", "CROSS100B·连续超阈多少秒才否决（默认3，单点尖刺放行）", 0.5],
+  ["DRYX_CROSS100B_ENTRY_MAX_ASK", "CROSS100B·新lead入场ask上限（默认0.85）", 0.01],
+  ["DRYX_CROSS100B_SHARES", "CROSS100B·固定taker份数（不倍投，默认5）", 1],
+  ["DRYX_CROSS100B_RETRY_MAX", "CROSS100B·FAK 拒单后重试次数（默认2，0=关闭）", 1],
+  ["DRYX_CROSS100B_RETRY_SECONDS", "CROSS100B·重试间隔秒数（默认2）", 0.5],
+  ["DRYX_CROSS100B_RETRY_BUMP", "CROSS100B·重试抬价幅度（默认0.02）", 0.01],
+  ["DRYX_CROSS100B_RETRY_MAX_ASK", "CROSS100B·重试ask上限（防追高，默认0.85）", 0.01],
+  ["DRYX_GAPCROSS_RETRY_MAX", "长间隔交叉·FAK被拒后最多重试次数（默认2，0=关闭）", 1],
+  ["DRYX_GAPCROSS_RETRY_SECONDS", "长间隔交叉·重试间隔秒数（默认2）", 1],
+  ["DRYX_GAPCROSS_RETRY_MAX_ASK", "长间隔交叉·重试价格上限（默认0.90，防追高）", 0.01],
+  ["DRYX_MA_BREAK_MAX_TRADES", "MA_BREAK·同方向最多笔数", 1],
+  ["DRYX_MA_BREAK_MAX_SHARES", "MA_BREAK·同方向累计份数上限", 1],
+  ["DRYX_MA_BREAK_PRICE_GUARD", "MA_BREAK·不追跌（ask≥已成交均价）", 1],
+  ["DRYX_MA_BREAK_HEDGE_ENABLED", "MA_BREAK·对冲开关", 1],
+  ["DRYX_MA_BREAK_HEDGE_MIN_SHARES", "MA_BREAK·对冲所需累计份数", 1],
+  ["DRYX_MA_BREAK_HEDGE_PRICE", "MA_BREAK·对冲挂单价", 0.01],
+  ["DRYX_MA_BREAK_HEDGE_SHARES", "MA_BREAK·对冲份数", 1],
+  ["DRYX_CROSS9_HEDGE_PRICE", "CROSS9·对冲挂单价", 0.01],
+  ["DRYX_CROSS15_ENABLED", "CROSS15·开关", 1],
+  ["DRYX_CROSS15_CROSSES", "CROSS15·交叉次数门槛", 1],
+  ["DRYX_CROSS15_USD", "CROSS15·名义金额", 1],
+  ["DRYX_CROSS15_DEADLINE_SECONDS", "CROSS15·禁用秒数（默认180，超过不再开仓）", 1],
+  ["DRYX_CROSS15_ASK_MIN", "CROSS15·ask 区间一·下限（默认0.60）", 0.01],
+  ["DRYX_CROSS15_ASK_MID_MAX", "CROSS15·ask 区间一·上限（默认0.70）", 0.01],
+  ["DRYX_CROSS15_ASK_HIGH_MIN", "CROSS15·ask 区间二·下限（默认0.80）", 0.01],
+  ["DRYX_CROSS15_ASK_HIGH_MAX", "CROSS15·ask 区间二·上限（默认0.90）", 0.01],
+  ["DRYX_JUMP_ENABLED", "JUMP·连续两拍急变 taker 开关（默认1）", 1],
+  ["DRYX_JUMP_START", "JUMP·窗口开始秒数（默认180）", 1],
+  ["DRYX_JUMP_END", "JUMP·窗口结束秒数（默认238，早于240s禁开仓）", 1],
+  ["DRYX_JUMP_DELTA", "JUMP·单拍 |Δmid| 下限（默认0.10）", 0.01],
+  ["DRYX_JUMP_MAX_ASK", "JUMP·突发方向 ask 上限（默认0.60）", 0.01],
+  ["DRYX_JUMP_MIN_CROSSES", "JUMP·交叉次数下限（默认11）", 1],
+  ["DRYX_JUMP_SHARES", "JUMP·taker 份数（默认5）", 1],
+  ["DRYX_EDGEJUMP_ENABLED", "EDGEJUMP·Δedge 突变 taker 开关（默认1）", 1],
+  ["DRYX_EDGEJUMP_START", "EDGEJUMP·窗口开始秒数（默认210）", 1],
+  ["DRYX_EDGEJUMP_END", "EDGEJUMP·窗口结束秒数（默认240）", 1],
+  ["DRYX_EDGEJUMP_DELTA", "EDGEJUMP·相邻两拍 |Δedge| 下限（默认0.35）", 0.01],
+  ["DRYX_EDGEJUMP_DELTA_MAX", "EDGEJUMP·相邻两拍 |Δedge| 上限（默认0.45）", 0.01],
+  ["DRYX_EDGEJUMP_MAX_ASK", "EDGEJUMP·lead 方 ask 上限（默认0.95）", 0.01],
+  ["DRYX_EDGEJUMP_SHARES", "EDGEJUMP·taker 份数（默认5）", 1],
+  ["DRYX_SPIKERET_ENABLED", "SPIKERET·尖刺回落翻转 taker 开关（默认1）", 1],
+  ["DRYX_SPIKERET_START_SECONDS", "SPIKERET·起始秒数（默认30）", 1],
+  ["DRYX_SPIKERET_RISE_WINDOW", "SPIKERET·跳升观测窗口秒（默认5）", 1],
+  ["DRYX_SPIKERET_RISE_MIN", "SPIKERET·跳升幅度下限（默认0.35）", 0.01],
+  ["DRYX_SPIKERET_PEAK_MIN", "SPIKERET·尖刺峰值下限（默认0.70）", 0.01],
+  ["DRYX_SPIKERET_RETRACE_SECONDS", "SPIKERET·峰值后回落时限秒（默认15）", 1],
+  ["DRYX_SPIKERET_RETRACE_MIN", "SPIKERET·回落幅度下限（默认0.25）", 0.01],
+  ["DRYX_SPIKERET_ASK_LO", "SPIKERET·新lead ask 下限（含，默认0.65）", 0.01],
+  ["DRYX_SPIKERET_ASK_HI", "SPIKERET·新lead ask 上限（不含，默认0.75）", 0.01],
+  ["DRYX_SPIKERET_SHARES", "SPIKERET·taker 份数（默认5）", 1],
+  ["DRYX_RECOVER55_ENABLED", "RECOVER55·低位回升 taker 开关（默认1）", 1],
+  ["DRYX_RECOVER55_START", "RECOVER55·观察起始秒数（默认30）", 1],
+  ["DRYX_RECOVER55_END", "RECOVER55·观察截止秒数（默认240）", 1],
+  ["DRYX_RECOVER55_LOW", "RECOVER55·低点 mid 阈值（含，默认0.20）", 0.01],
+  ["DRYX_RECOVER55_HIGH", "RECOVER55·回升 mid 阈值（含，默认0.55）", 0.01],
+  ["DRYX_RECOVER55_WINDOW", "RECOVER55·低点后回升时限秒（默认30）", 1],
+  ["DRYX_RECOVER55_SHARES", "RECOVER55·taker 份数（默认5）", 1],
+  ["DRYX_FIRSTCROSS_ENABLED", "FIRSTCROSS·首次交叉 taker 开关（默认1）", 1],
+  ["DRYX_FIRSTCROSS_LO", "FIRSTCROSS·首次交叉最早秒数（默认60）", 1],
+  ["DRYX_FIRSTCROSS_HI", "FIRSTCROSS·首次交叉最晚秒数（默认90）", 1],
+  ["DRYX_FIRSTCROSS_MID_MIN", "FIRSTCROSS·新领先方 mid 门槛（默认0.65）", 0.01],
+  ["DRYX_FIRSTCROSS_END", "FIRSTCROSS·入场截止秒数（默认240）", 1],
+  ["DRYX_FIRSTCROSS_SHARES", "FIRSTCROSS·taker 份数（默认5）", 1],
+  ["DRYX_NIGHT2159_ENABLED", "NIGHT2159·21点时段落后方 taker 开关（默认1）", 1],
+  ["DRYX_NIGHT2159_START", "NIGHT2159·起始秒数（默认60）", 1],
+  ["DRYX_NIGHT2159_EDGE_MIN", "NIGHT2159·|edge| 门槛（默认0.35）", 0.01],
+  ["DRYX_NIGHT2159_SHARES", "NIGHT2159·taker 份数（默认5）", 1],
+  ["DRYX_NIGHT2159_STOP_ENABLED", "NIGHT2159·当日停用该规则开关（默认1）", 1],
+  ["DRYX_NIGHT2159_STOP_LOSS_USD", "NIGHT2159·当日亏损停用阈值$（默认4）", 1],
+  ["DRYX_LATE290_ENABLED", "LATE290·290s 领先方尾段 taker 开关（默认1）", 1],
+  ["DRYX_LATE290_SECONDS", "LATE290·触发起始秒数（默认290）", 1],
+  ["DRYX_LATE290_END", "LATE290·尝试截止秒数（默认299.5）", 1],
+  ["DRYX_LATE290_MIN_ASK", "LATE290·lead ask 下限（默认0.75）", 0.01],
+  ["DRYX_LATE290_MAX_ASK", "LATE290·lead ask 上限（默认0.95）", 0.01],
+  ["DRYX_LATE290_SHARES", "LATE290·taker 份数（默认5）", 1],
+  ["DRYX_LATE290_IGNORE_CUTOFF", "LATE290·豁免末段禁开仓（默认1）", 1],
+  ["DRYX_LATE290_IGNORE_SAME_SIDE", "LATE290·豁免同侧禁加仓（默认1）", 1],
+  ["DRYX_LATE290_IGNORE_DEDUP", "LATE290·豁免同侧10s去重（默认1）", 1],
+  ["DRYX_QUIET4_ENABLED", "QUIET4·静默反转 taker 开关（默认1）", 1],
+  ["DRYX_QUIET4_QUIET_SECONDS", "QUIET4·前段静默秒数（默认60）", 1],
+  ["DRYX_QUIET4_WINDOW_END", "QUIET4·交叉窗口截止秒数（默认120）", 1],
+  ["DRYX_QUIET4_CROSSES", "QUIET4·触发交叉次数（默认4）", 1],
+  ["DRYX_QUIET4_MAX_ASK", "QUIET4·Down ask 上限（默认0.95）", 0.01],
+  ["DRYX_QUIET4_SHARES", "QUIET4·taker 份数（默认5）", 1],
+  ["DRYX_QUIET4_IGNORE_SAME_SIDE", "QUIET4·豁免同侧禁加仓（默认1）", 1],
+  ["DRYX_LATE98_IGNORE_SAME_SIDE", "LATE98·豁免同侧禁加仓（默认0=受限制）", 1],
+  ["DRYX_CROSS100B_IGNORE_SAME_SIDE", "CROSS100B·豁免同侧禁加仓（默认1）", 1],
+  ["DRYX_QUIET4_IGNORE_DEDUP", "QUIET4·豁免同侧10s去重（默认1）", 1],
+  ["DRYX_CROSS20_ENABLED", "CROSS20（交叉达到20次时锁定lead并taker）·开关", 1],
+  ["DRYX_CROSS20_CROSSES", "CROSS20·触发交叉次数（默认20）", 1],
+  ["DRYX_CROSS20_SHARES", "CROSS20·taker基础份数（失败后2s按原lead重试）", 1],
+  ["DRYX_CROSS10M_ENABLED", "CROSS10M（交叉>10+ask旧高≤阈值→lead均线峰maker）·开关", 1],
+  ["DRYX_CROSS10M_SECONDS", "CROSS10M·最早判定秒数（默认120）", 1],
+  ["DRYX_CROSS10M_CROSSES", "CROSS10M·交叉次数须大于（默认10）", 1],
+  ["DRYX_CROSS10M_ASK_HIGH_MAX", "CROSS10M·前旧 ask 高点上限（默认0.68）", 0.01],
+  ["DRYX_CROSS10M_SHARES", "CROSS10M·maker 份数（默认5）", 1],
+  ["DRYX_CROSS10M_CANCEL_SECONDS", "CROSS10M·未成交撤单秒数（默认60）", 1],
+  ["DRYX_CROSS10M_HEDGE_PRICE", "CROSS10M·成交后反向 maker 价格（默认0.08）", 0.01],
+  ["DRYX_CROSS10M_HEDGE_SHARES", "CROSS10M·反向 maker 份数（默认5）", 1],
+  ["DRYX_STABLE_IGNORE_CUTOFF", "稳定单边反转·豁免240s禁开仓（默认0：240s后不再开仓）", 1],
+  ["DRYX_LEADDROP_IGNORE_CUTOFF", "lead崩跌·豁免240s禁开仓", 1],
+  ["DRYX_WARMUP_SKIP_SECONDS", "半场启动保护·秒数", 1],
+  ["DRYX_TARGET_USD", "单笔目标金额", 0.1],
+  ["DRYX_DAILY_LOSS_LIMIT", "每日亏损停手限额", 1],
+  ["DRYX_SPREAD_MAX", "进场最大买卖价差（0=不限）", 0.01, true],
+  ["DRYX_DEPTH_MIN", "ask 侧最少可成交份数（0=不限）", 1, true],
+  ["DRYX_ASKBREAK_ENABLED", "破前高挂单开关（1开/0关）", 1],
+  ["DRYX_ASKBREAK_CROSSES", "破前高·交叉次数门槛", 1],
+  ["DRYX_ASKBREAK_HIGH_ASK", "高于此 ask 用绝对价（默认0.65）", 0.01],
+  ["DRYX_ASKBREAK_ABS_PRICE", "绝对挂单价（ask 高于阈值时）", 0.01],
+  ["DRYX_ASKBREAK_RATIO", "ask ≤ 阈值时的挂单比例（默认0.8）", 0.01],
+  ["DRYX_ASKBREAK_SHARES", "领先方挂单份数（maker≥5）", 1],
+  ["DRYX_ASKBREAK_LAG_ENABLED", "落后方挂单开关（1开/0关）", 1],
+  ["DRYX_ASKBREAK_LAG_PRICE", "落后方挂单价（新高<0.8）", 0.01],
+  ["DRYX_ASKBREAK_LAG_SHARES", "落后方挂单份数（新高<0.8）", 1],
+  ["DRYX_ASKBREAK_LAG_DEEP_ASK", "低价档触发：新高 ≥ 此值", 0.01],
+  ["DRYX_ASKBREAK_LAG_DEEP_PRICE", "低价档挂单价（默认0.08）", 0.01],
+  ["DRYX_ASKBREAK_LAG_DEEP_SHARES", "低价档份数（默认13，最低$1）", 1],
+  ["DRYX_ASKBREAK_LAG_TAKER_USD", "反向价低于挂单价时 taker 预算（$）", 0.01],
+  ["DRYX_FOLLOW_ENABLED", "双单完成追单开关（1开/0关）", 1],
+  ["DRYX_FOLLOW_TAKER_ASK", "反向 ask 低于此值走 taker（默认0.10）", 0.01],
+  ["DRYX_FOLLOW_TAKER_USD", "追单 taker 预算（$，taker≥$1）", 0.01],
+  ["DRYX_FOLLOW_PRICE", "追单 maker 价格（默认0.06）", 0.01],
+  ["DRYX_FOLLOW_SHARES", "追单 maker 份数（默认17）", 1],
+];
+
+let paramsMode = "";
+
+function renderDryxParams(vals, hot) {
+  const grid = $("dryxGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  const kw = ($("dryxFilter") ? $("dryxFilter").value : "").trim().toUpperCase();
+  DRYX_SPEC.forEach(([key, label, step]) => {
+    if (kw && key.toUpperCase().indexOf(kw) < 0 && label.toUpperCase().indexOf(kw) < 0) return;
+    const lab = document.createElement("label");
+    const span = document.createElement("span");
+    span.textContent = label + "（可热改）";
+    const inp = document.createElement("input");
+    inp.type = "number";
+    inp.step = String(step);
+    inp.dataset.key = key;
+    const value = hot && hot[key] != null ? hot[key] : vals[key];
+    // 布尔参数渲染为 1/0，避免开关型参数显示为空
+    inp.value = value == null ? "" : (typeof value === "boolean" ? (value ? 1 : 0) : value);
+    inp.readOnly = false;  // 全部参数开放热改（服务端按 bounds 校验）
+    lab.appendChild(span);
+    lab.appendChild(inp);
+    grid.appendChild(lab);
+  });
+}
+
+async function loadParams() {
+  try {
+    const resp = await fetch("/api/params", {cache: "no-store"});
+    if (!resp.ok) throw new Error(resp.status);
+    const data = await resp.json();
+    renderDryxParams(data.dryx || {}, data.values || {});
+    paramsMode = data.mode || "live";
+    $("paramSave").style.display = "";
+    $("paramStatus").textContent = "当前引擎：DryX（" +
+      (paramsMode === "live" ? "实盘" : "纸面") + "）· 保存后下一场边界生效";
+  } catch (err) {
+    $("paramStatus").textContent = "参数读取失败";
+  }
+}
+
+async function saveParams() {
+  return saveDryxParams();
+}
+
+async function saveDryxParams() {
+  const body = {};
+  let bad = null;
+  document.querySelectorAll("#dryxGrid input[data-key]").forEach((inp) => {
+    if (inp.readOnly) return;
+    const value = Number(inp.value);
+    if (!Number.isFinite(value)) {
+      bad = inp.dataset.key;
+      return;
+    }
+    body[inp.dataset.key] = value;
+  });
+  if (bad) {
+    $("paramStatus").textContent = "请填写有效数字：" + bad;
+    return;
+  }
+  const keys = Object.keys(body);
+  if (!keys.length) {
+    $("paramStatus").textContent = "DryX 模式当前没有可热改的参数";
+    return;
+  }
+  $("paramSave").disabled = true;
+  try {
+    const resp = await fetch("/api/params", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) throw new Error(data.error || resp.status);
+    $("paramStatus").textContent = "已保存 " +
+      new Date().toLocaleTimeString("zh-CN", {hour12: false}) +
+      " · 引擎下一拍生效（" + keys.join(", ") + "）";
+  } catch (err) {
+    $("paramStatus").textContent = "保存失败：" + err.message;
+  } finally {
+    $("paramSave").disabled = false;
+  }
+}
+
+$("paramSave").addEventListener("click", saveParams);
+if ($("dryxFilter")) $("dryxFilter").addEventListener("input", loadParams);
+
+// ---------- 手工下单：盘口 M5（maker 5 份 @ 现价-0.01）/ T$1（市价 $1） ----------
+let manualSeq = 0;
+async function manualOrder(side, kind, orderId) {
+  const label = kind === "maker" ? "maker 5 份（中间价−0.01）"
+    : kind === "maker055" ? "maker 5 份 @0.55（仅领先侧）"
+    : kind === "maker005" ? "maker 5 份 @0.05"
+    : kind === "maker010" ? "maker 5 份 @0.10"
+    : kind === "m_ma" ? "M均线（领先 maker 峰值 / 非领先 taker 5 份）"
+    : kind === "taker" ? "taker 市价 $1"
+    : kind === "maker_hedge" ? "M5冲5（成交后反手挂 5 份）" : "撤销挂单";
+  const reqId = `${Date.now()}-${++manualSeq}`;
+  const msg = $("manualMsg");
+  msg.textContent = `提交中 · ${side} ${label}`;
+  const body = {side, kind, req_id: reqId};
+  if (orderId) body.order_id = orderId;
+  try {
+    const resp = await fetch("/api/manual", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) throw new Error(data.msg || data.error || resp.status);
+    for (let i = 0; i < 16; i++) {
+      await new Promise((res) => setTimeout(res, 500));
+      const ack = await (await fetch("/api/manual", {cache: "no-store"})).json();
+      if (ack && ack.req_id === reqId) {
+        const kindLabel = {maker: "maker", taker: "taker", cancel: "撤单",
+          maker_hedge: "冲5", maker055: "M0.55", maker005: "M0.05",
+          maker010: "M0.1", m_ma: "M均线"}[ack.kind] || ack.kind;
+        msg.textContent = (ack.ok ? "✅ " : "❌ ") + `${ack.side} ${kindLabel} · ${ack.msg || ""}`;
+        return;
+      }
+    }
+    msg.textContent = "⏳ 已提交但 8s 内无回执（引擎未运行或不在交易时段？）";
+  } catch (err) {
+    msg.textContent = "提交失败：" + err.message;
+  }
+}
+document.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button.man-btn");
+  if (btn && btn.dataset.kind) manualOrder(btn.dataset.side, btn.dataset.kind);
+});
+
+function openParams() {
+  $("paramModal").classList.remove("hidden");
+  loadParams();
+}
+
+function closeParams() {
+  $("paramModal").classList.add("hidden");
+}
+
+$("paramOpen").addEventListener("click", openParams);
+$("paramClose").addEventListener("click", closeParams);
+$("paramModal").addEventListener("click", (ev) => {
+  if (ev.target.id === "paramModal") closeParams();
+});
+
+/* ---------- 公允定价报告弹窗 ---------- */
+async function loadFairReport() {
+  const days = $("fairDays").value;
+  $("fairReportBody").textContent = "报告生成中（扫描日志，约 1~2 秒）…";
+  $("fairLoading").textContent = "生成中…";
+  try {
+    const r = await fetch("/api/fair_report?days=" + days, {cache: "no-store"});
+    const j = await r.json();
+    $("fairReportBody").textContent = j.text || "(无输出)";
+    $("fairLoading").textContent = j.ok ? "" : "（生成异常）";
+  } catch (err) {
+    $("fairReportBody").textContent = "生成失败: " + err;
+    $("fairLoading").textContent = "";
+  }
+}
+function openFair() {
+  $("fairModal").classList.remove("hidden");
+  loadFairReport();
+}
+function closeFair() { $("fairModal").classList.add("hidden"); }
+$("fairOpen").addEventListener("click", openFair);
+$("fairClose").addEventListener("click", closeFair);
+$("fairRefresh").addEventListener("click", loadFairReport);
+$("fairDays").addEventListener("change", loadFairReport);
+$("fairModal").addEventListener("click", (ev) => {
+  if (ev.target.id === "fairModal") closeFair();
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") closeParams();
+});
+
+/* ---------- 价格轨迹 ---------- */
+let seriesPoints = [];
+let seriesBuys = [];
+let seriesFlats = [];
+let seriesSlug = "";
+let seriesAskHigh = null;
+let seriesAskLow = null;
+let seriesEdge0 = null;
+let seriesMaSlope = null;
+let seriesBtcPrice = null;   // 当前场实时 BTC 价（画在 BTC 曲线亮点旁）
+let seriesBtcBase = null;    // 当前场开盘 BTC 目标价（固定在纵轴 0.5）
+let seriesPreds = [];        // 本场每 10s 的模型预测（[秒, 0-1, 美元]）
+
+let _seriesInflight = false;
+async function loadSeries() {
+  if (_seriesInflight) return;
+  _seriesInflight = true;
+  try {
+    const resp = await fetch("/api/series", {cache: "no-store"});
+    if (!resp.ok) return;
+    const data = await resp.json();
+    seriesPoints = data.points || [];
+    seriesBuys = data.buys || [];
+    seriesFlats = data.flats || [];
+    seriesSlug = data.slug || "";
+    seriesAskHigh = data.ask_high || null;
+    seriesAskLow = data.ask_low || null;
+    seriesEdge0 = data.edge0 != null ? data.edge0 : null;
+    seriesMaSlope = data.ma_slope || null;
+    seriesBtcPrice = data.btc_price != null ? Number(data.btc_price) : null;
+    seriesBtcBase = data.btc_base != null ? Number(data.btc_base) : null;
+    seriesPreds = Array.isArray(data.preds) ? data.preds : [];
+    window.__predOpen = seriesBtcBase;   // 供「预测」卡片显示开盘目标价
+    drawSeries();
+  } catch (err) { /* 网络抖动忽略，下一拍重试 */ }
+  finally { _seriesInflight = false; }
+}
+
+const seriesCache = {};   // canvasId -> 最近一次绘制数据，供鼠标悬停重绘
+
+// lead回撤线：斜率有效期内记录当前段lead均线高点；最新点创新高时隐藏，
+// 高点停止刷新且真实lead ask低于高点时，返回高点到当前ask的连线。
+function calcLeadRetrace(points, leadMA, maSlope, segmentStart, slopeStart) {
+  if (!points || !points.length || !maSlope || maSlope.value == null
+      || maSlope.lead_ask == null) return null;
+  const ask = Number(maSlope.lead_ask);
+  if (!Number.isFinite(ask)) return null;
+  const lastIdx = points.length - 1;
+  let peakIdx = -1, peakVal = null;
+  for (let i = Math.max(0, segmentStart); i <= lastIdx; i++) {
+    if (points[i][0] + 1e-9 < slopeStart) continue;
+    const value = leadMA[i];
+    if (!Number.isFinite(value)) continue;
+    if (peakVal == null || value > peakVal + 1e-9) {
+      peakVal = value;
+      peakIdx = i;
+    }
+  }
+  // 最新点仍在刷新高点 = 领先行情继续抬高，不显示回撤线。
+  if (peakIdx < 0 || peakIdx === lastIdx || ask >= peakVal - 1e-9) return null;
+  const at = Number.isFinite(Number(maSlope.at)) ? Number(maSlope.at) : points[lastIdx][0];
+  if (at <= points[peakIdx][0]) return null;
+  return {peakSec: points[peakIdx][0], peakVal, at, ask,
+          side: String(maSlope.side || "").toLowerCase()};
+}
+
+function drawSeries(canvasId = "seriesChart", points = seriesPoints,
+                    buys = seriesBuys, withCounters = true, hoverSec = null,
+                    crossTimes = null, flats = seriesFlats) {
+  const canvas = $(canvasId);
+  if (!canvas) return;
+  if (hoverSec == null && hoverState[canvasId] != null) hoverSec = hoverState[canvasId];
+  const ratio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth || 800;
+  const height = canvas.clientHeight || 260;
+  if (canvas.width !== Math.round(width * ratio)
+      || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const padL = 36, padR = 6, padT = 10, padB = 22;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+  const xOf = (s) => padL + (Math.min(Math.max(s, 0), 300) / 300) * plotW;
+  const yOf = (p) => padT + (1 - Math.min(Math.max(p, 0), 1)) * plotH;
+  seriesCache[canvasId] = {points, buys, withCounters, crossTimes, flats};
+
+  ctx.font = "12px ui-monospace, monospace";
+  ctx.lineWidth = 1;
+  ctx.fillStyle = "#7c8a9c";
+  ctx.strokeStyle = "rgba(255,255,255,.07)";
+  for (let i = 0; i <= 20; i++) {
+    const level = i * 0.05;
+    const y = yOf(level);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(width - padR, y); ctx.stroke();
+    ctx.fillText(level.toFixed(2), 6, y + 3);
+  }
+  ctx.font = "14px ui-monospace, monospace";
+  for (let s = 0; s <= 300; s += 15) {
+    const x = xOf(s);
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, height - padB); ctx.stroke();
+    ctx.fillText(String(s), x - (s >= 100 ? 12 : 7), height - 6);
+  }
+  ctx.save();
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = "rgba(255,255,255,.28)";
+  ctx.beginPath();
+  ctx.moveTo(padL, yOf(0.5));
+  ctx.lineTo(width - padR, yOf(0.5));
+  ctx.stroke();
+  ctx.restore();
+
+  // 0s 目标价：开盘 BTC TWAP 固定在 0.5 分界线上，BTC 曲线围绕它波动
+  if (canvasId === "seriesChart" && seriesBtcBase != null && Number.isFinite(seriesBtcBase)) {
+    ctx.save();
+    ctx.font = "11px ui-monospace, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = "rgba(241,196,15,.78)";
+    ctx.fillText("开盘目标价 " + seriesBtcBase.toFixed(2), padL + 3, yOf(0.5) - 4);
+    ctx.restore();
+  }
+
+  const drawLine = (idx, color) => {
+    if (!points.length) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    points.forEach((pt, i) => {
+      const x = xOf(pt[0]), y = yOf(pt[idx]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.fillStyle = color;
+    points.forEach((pt) => {
+      ctx.beginPath();
+      ctx.arc(xOf(pt[0]), yOf(pt[idx]), 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  };
+  drawLine(1, "#2ecc71");
+  drawLine(2, "#e74c3c");
+
+  // BTC TWAP 曲线：后端按本场窗口波幅自适应映射到 0–1（同 price-panel），带光晕与实时端点
+  if (points.length && points[0].length > 3) {
+    const segs = [];
+    let cur = [];
+    points.forEach((pt) => {
+      const v = pt[3];
+      if (v == null || !Number.isFinite(Number(v))) {
+        if (cur.length) segs.push(cur);
+        cur = [];
+        return;
+      }
+      cur.push([xOf(pt[0]), yOf(Number(v)), Number(pt[0])]);
+    });
+    if (cur.length) segs.push(cur);
+    // 0s 目标价锚点：开盘价固定在 0.5，曲线从该点开始延伸
+    if (seriesBtcBase != null && Number.isFinite(seriesBtcBase)
+        && segs.length && segs[0].length) {
+      const firstSec = segs[0][0][2];
+      if (firstSec > 0 && firstSec <= 5) segs[0].unshift([xOf(0), yOf(0.5), 0]);
+    }
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    segs.forEach((seg) => {
+      if (seg.length < 2) return;
+      ctx.beginPath();
+      ctx.moveTo(seg[0][0], seg[0][1]);
+      for (let i = 1; i < seg.length; i++) ctx.lineTo(seg[i][0], seg[i][1]);
+      ctx.strokeStyle = "rgba(241,196,15,.13)";
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.strokeStyle = "#f1c40f";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    });
+    // 青色预测线：每 10s 一次，值 = 10s 后的预判价（同比领先黄线 10s）
+    if (canvasId === "seriesChart" && seriesPreds.length >= 1) {
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      seriesPreds.forEach((p, i) => {
+        const x = xOf(Number(p[0])), y = yOf(Number(p[1]));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = "rgba(34,211,238,.22)";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#22d3ee";
+      seriesPreds.forEach((p) => {
+        ctx.beginPath();
+        ctx.arc(xOf(Number(p[0])), yOf(Number(p[1])), 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.font = "11px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "rgba(34,211,238,.9)";
+      ctx.fillText("预测线 · 每10s", width - padR - 3, padT + 2);
+      ctx.restore();
+    }
+    const lastSeg = segs[segs.length - 1];
+    const priceVal = (canvasId === "seriesChart" && seriesBtcPrice != null
+                      && Number.isFinite(seriesBtcPrice)) ? seriesBtcPrice : null;
+    if (lastSeg && lastSeg.length) {
+      const lx = lastSeg[lastSeg.length - 1][0];
+      const ly = lastSeg[lastSeg.length - 1][1];
+      const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, 11);
+      halo.addColorStop(0, "rgba(241,196,15,.45)");
+      halo.addColorStop(1, "rgba(241,196,15,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(lx, ly, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff3c4"; ctx.fill();
+      ctx.strokeStyle = "rgba(241,196,15,.9)"; ctx.lineWidth = 1.4; ctx.stroke();
+      // 亮点旁实时 BTC 价格标签（同 price-panel 的端点价签）
+      if (priceVal != null) {
+        const text = priceVal.toFixed(2);
+        ctx.font = "600 11px ui-monospace, monospace";
+        const tw = ctx.measureText(text).width;
+        const bw = tw + 16, bh = 20;
+        const tagY = Math.min(Math.max(ly, padT + bh / 2 + 1), height - padB - bh / 2 - 1);
+        let bx = lx - 10 - bw;
+        const leftSide = bx >= padL + 2;
+        if (!leftSide) bx = Math.min(lx + 10, width - padR - bw - 2);
+        ctx.strokeStyle = "rgba(241,196,15,.45)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(leftSide ? bx + bw + 2 : bx - 2, tagY);
+        ctx.stroke();
+        const r = 5;
+        const by = tagY - bh / 2;
+        ctx.beginPath();
+        ctx.moveTo(bx + r, by);
+        ctx.arcTo(bx + bw, by, bx + bw, by + bh, r);
+        ctx.arcTo(bx + bw, by + bh, bx, by + bh, r);
+        ctx.arcTo(bx, by + bh, bx, by, r);
+        ctx.arcTo(bx, by, bx + bw, by, r);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(48,40,8,.92)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(241,196,15,.55)";
+        ctx.stroke();
+        ctx.fillStyle = "#ffe98a";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, bx + bw / 2, tagY + 0.5);
+      }
+    }
+    ctx.restore();
+  }
+
+  // 分段移动平均线：每段自上一次交叉起算，到下一次交叉截止；Up 浅绿 / Down 浅红
+  const segMA = [[], []];   // [up 各点均值, down 各点均值]，同时供悬停斜率读取
+  if (points.length) {
+    const bounds = [0];
+    if (crossTimes && crossTimes.length) {
+      // 用引擎记录的交叉时刻切段（与列表页交叉次数同源）
+      const idxSet = new Set();
+      crossTimes.forEach((ct) => {
+        const idx = points.findIndex((p) => p[0] >= ct[0]);
+        if (idx > 0 && idx < points.length - 1) idxSet.add(idx);
+      });
+      Array.from(idxSet).sort((a, b) => a - b).forEach((i) => bounds.push(i));
+    } else {
+      for (let i = 1; i < points.length; i++) {
+        const prev = points[i - 1][1] - points[i - 1][2];
+        const curr = points[i][1] - points[i][2];
+        if ((prev > 0 && curr <= 0) || (prev < 0 && curr >= 0)) bounds.push(i);
+      }
+    }
+    if (bounds[bounds.length - 1] !== points.length - 1) bounds.push(points.length - 1);
+    const drawSeg = (key, color, store) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.2;
+      for (let b = 0; b + 1 < bounds.length; b++) {
+        const s = bounds[b], e = bounds[b + 1];
+        if (e <= s) continue;
+        let sum = 0;
+        ctx.beginPath();
+        for (let i = s; i <= e; i++) {
+          sum += points[i][key];
+          const avg = sum / (i - s + 1);
+          store[i] = avg;
+          const x = xOf(points[i][0]), y = yOf(avg);
+          if (i === s) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    };
+    drawSeg(1, "rgba(126,217,155,.9)", segMA[0]);
+    drawSeg(2, "rgba(244,150,150,.9)", segMA[1]);
+
+    // 黄色lead回撤线：最新点创新高时隐藏；交叉重置分段，60s后重新计算。
+    const currentSegStart = bounds[Math.max(0, bounds.length - 2)];
+    const slopeStart = currentSegStart > 0 ? points[currentSegStart][0] + 60 : 60;
+    const retraceSide = seriesMaSlope ? String(seriesMaSlope.side || "").toLowerCase() : "";
+    const retrace = (retraceSide === "up" || retraceSide === "down")
+      ? calcLeadRetrace(points, segMA[retraceSide === "up" ? 0 : 1],
+                        seriesMaSlope, currentSegStart, slopeStart)
+      : null;
+    if (retrace) {
+      ctx.save();
+      ctx.strokeStyle = "#f6c453";
+      ctx.fillStyle = "#f6c453";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(xOf(retrace.peakSec), yOf(retrace.peakVal));
+      ctx.lineTo(xOf(retrace.at), yOf(retrace.ask));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(xOf(retrace.peakSec), yOf(retrace.peakVal), 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(xOf(retrace.at), yOf(retrace.ask), 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 各段移动均线峰值：每段都标峰值点；当前段写完整读数，历史段只写数值
+    const segCount = bounds.length - 1;
+    ctx.save();
+    ctx.font = "12px ui-monospace, monospace";
+    for (let b = 0; b < segCount; b++) {
+      const s = bounds[b], e = bounds[b + 1];
+      if (e <= s) continue;
+      const isCur = b === segCount - 1;
+      [[0, "#8ee0ad", "Up", -1], [1, "#f2a3a3", "Down", 1]].forEach(([idx, color, name, dir]) => {
+        let peakIdx = -1, peakVal = null;
+        for (let i = s; i <= e; i++) {
+          const v = segMA[idx][i];
+          if (v == null) continue;
+          if (peakVal == null || v > peakVal) { peakVal = v; peakIdx = i; }
+        }
+        if (peakIdx < 0) return;
+        const px = xOf(points[peakIdx][0]), py = yOf(peakVal);
+        ctx.beginPath();
+        ctx.arc(px, py, 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(14,20,30,.95)";
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+        const label = isCur
+          ? "峰 " + name + " " + peakVal.toFixed(3) + " @" + points[peakIdx][0].toFixed(0) + "s"
+          : peakVal.toFixed(3);
+        const tw = ctx.measureText(label).width;
+        let lx = px - tw / 2;
+        lx = Math.min(Math.max(lx, padL + 1), width - padR - tw - 1);
+        let ly = dir < 0 ? py - 8 : py + 15;
+        if (ly - 11 < padT) ly = py + 15;
+        if (ly > height - padB) ly = py - 8;
+        ctx.fillStyle = "rgba(14,20,30,.86)";
+        ctx.fillRect(lx - 2, ly - 10, tw + 4, 14);
+        ctx.fillStyle = color;
+        ctx.fillText(label, lx, ly);
+      });
+    }
+    ctx.restore();
+  }
+
+  buys.forEach((buy) => {
+    const elapsed = buy[0], price = buy[1], shares = buy[2] || 0;
+    const side = buy[3];
+    const radius = 4 + Math.min(Math.max(shares, 0), 40) / 40 * 11;
+    const isUp = side === "Up";
+    ctx.beginPath();
+    ctx.arc(xOf(elapsed), yOf(price), radius, 0, Math.PI * 2);
+    ctx.fillStyle = isUp ? "rgba(130,220,150,.45)" : "rgba(255,150,150,.45)";
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = isUp ? "#2ecc71" : "#e74c3c";
+    ctx.stroke();
+  });
+
+  // 领先方横盘命中标记：琥珀色菱形（位置 = 命中时刻的 lead ask 价位）
+  (flats || []).forEach((f) => {
+    const elapsed = f[0], price = f[2];
+    if (elapsed == null || price == null) return;
+    const x = xOf(elapsed), y = yOf(price);
+    ctx.beginPath();
+    ctx.moveTo(x, y - 4);
+    ctx.lineTo(x + 4, y);
+    ctx.lineTo(x, y + 4);
+    ctx.lineTo(x - 4, y);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(240,180,41,.5)";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#f0b429";
+    ctx.stroke();
+  });
+
+  if (hoverSec != null) {
+    // 悬停竖线 + 该时刻的 秒数 / Up / Down / Edge 读数
+    const hx = xOf(hoverSec);
+    ctx.save();
+    ctx.strokeStyle = "rgba(170,195,225,.8)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(hx, padT);
+    ctx.lineTo(hx, height - padB);
+    ctx.stroke();
+    // 鼠标所在高度的横向虚线，与竖线组成十字
+    const hy = hoverY[canvasId];
+    if (hy != null) {
+      ctx.beginPath();
+      ctx.moveTo(padL, hy);
+      ctx.lineTo(width - padR, hy);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    let near = null, nearIdx = -1, bestGap = Infinity;
+    points.forEach((pt, i) => {
+      const gap = Math.abs(pt[0] - hoverSec);
+      if (gap < bestGap) { bestGap = gap; near = pt; nearIdx = i; }
+    });
+    const upVal = near ? near[1] : null;
+    const dnVal = near ? near[2] : null;
+    const edgeVal = upVal == null ? null : Math.abs(upVal - 0.5);
+    // 与引擎同口径：鼠标最近秒点的lead方分段均线 / 开盘第一拍该侧mid
+    const leadSlot = upVal > dnVal ? 0 : (upVal < dnVal ? 1 : -1);
+    const maNow = leadSlot >= 0 && nearIdx >= 0 ? segMA[leadSlot][nearIdx] : null;
+    const maInit = leadSlot >= 0 && points.length ? points[0][leadSlot + 1] : null;
+    const slopeVal = maNow != null && maInit > 0 ? maNow / maInit : null;
+
+    if (near) {
+      [[upVal, "#2ecc71"], [dnVal, "#e74c3c"]].forEach(([v, color]) => {
+        ctx.beginPath();
+        ctx.arc(hx, yOf(v), 2.8, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+      });
+    }
+
+    // 截至竖线位置的累计交叉次数（优先用引擎记录的交叉时刻）
+    let crossSoFar = 0;
+    if (crossTimes && crossTimes.length) {
+      crossSoFar = crossTimes.filter((ct) => ct[0] <= hoverSec).length;
+    } else {
+      for (let i = 1; i < points.length; i++) {
+        if (points[i][0] > hoverSec) break;
+        const prev = points[i - 1][1] - points[i - 1][2];
+        const curr = points[i][1] - points[i][2];
+        if ((prev > 0 && curr <= 0) || (prev < 0 && curr >= 0)) crossSoFar++;
+      }
+    }
+
+    const rows = [
+      [Math.round(hoverSec) + "s", "#cfe0f5"],
+      ["交叉 " + crossSoFar + " 次", "#9fb6d4"],
+      ["Up " + (upVal == null ? "--" : upVal.toFixed(3)), "#2ecc71"],
+      ["Down " + (dnVal == null ? "--" : dnVal.toFixed(3)), "#e74c3c"],
+      ["Edge " + (edgeVal == null ? "--" : edgeVal.toFixed(3)), "#e2c46a"],
+      ["均线斜率 " + (slopeVal == null ? "--" : slopeVal.toFixed(3)),
+       slopeVal == null ? "#9fb6d4" : (slopeVal > 1 ? "#7ee2a0" : (slopeVal < 1 ? "#f08a8a" : "#e2c46a"))],
+    ];
+    ctx.font = "13px ui-monospace, monospace";
+    const bw = Math.max(...rows.map((r) => ctx.measureText(r[0]).width)) + 16;
+    const bh = rows.length * 17 + 10;
+    const bx = (hx + 10 + bw <= width - padR) ? hx + 10 : Math.max(padL, hx - 10 - bw);
+    const by = padT + 2;
+    ctx.fillStyle = "rgba(14,20,30,.94)";
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = "rgba(170,195,225,.45)";
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+    rows.forEach(([text, color], i) => {
+      ctx.fillStyle = color;
+      ctx.fillText(text, bx + 8, by + 17 + i * 17);
+    });
+    ctx.restore();
+  }
+
+  if (!withCounters) return;
+
+  // 初始 edge：优先用引擎开盘首拍记录（dryx_recoup_arm），无则用首拍盘口 abs(up_mid-0.5) 近似
+  const e0El = $("edge0Init");
+  if (e0El) {
+    let e0 = seriesEdge0;
+    if (e0 == null && points && points.length) {
+      e0 = Math.abs(points[0][1] - 0.5);
+    }
+    e0El.textContent = e0 == null ? "初始 edge --"
+      : ("初始 edge " + Number(e0).toFixed(3));
+  }
+
+  // 均线斜率：交叉时依次固化斜率1/2/...；原峰值位置改显当前新分段的实时斜率
+  const msEl = $("maSlope");
+  if (msEl) {
+    if (seriesMaSlope) {
+      const values = Array.isArray(seriesMaSlope.values) ? seriesMaSlope.values : [];
+      const parts = values.map((s, i) => "斜率" + (s.seq || (i + 1))
+        + " " + Number(s.value).toFixed(3));
+      const hasCurrent = seriesMaSlope.value != null;
+      const v = hasCurrent ? Number(seriesMaSlope.value) : null;
+      const side = String(seriesMaSlope.side || "").toUpperCase();
+      parts.push("实时 " + (hasCurrent ? v.toFixed(3) : "--")
+        + (hasCurrent && side ? (" " + side) : ""));
+      msEl.textContent = "均线斜率 " + parts.join(" · ");
+      msEl.style.color = !hasCurrent ? ""
+        : (v > 1 ? "#7ee2a0" : (v < 1 ? "#f08a8a" : "#e2c46a"));
+    } else {
+      msEl.textContent = "均线斜率 --";
+      msEl.style.color = "";
+    }
+  }
+
+  // 计算 Up/Down 交叉次数 + 最近交叉时间 + 谁从底部上穿
+  let crosses = 0, lastCrossAt = null, lastCrossSide = null;
+  const crossSecs = [];
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1][1] - points[i - 1][2];
+    const curr = points[i][1] - points[i][2];
+    if ((prev > 0 && curr <= 0) || (prev < 0 && curr >= 0)) {
+      crosses++;
+      crossSecs.push(points[i][0]);
+      lastCrossAt = points[i][0];
+      // prev>0 表示之前 Up 在上方，现在 Down 追上来 → Down 从底部上穿
+      // prev<0 表示之前 Down 在上方，现在 Up 追上来 → Up 从底部上穿
+      lastCrossSide = prev > 0 ? "down" : "up";
+    }
+  }
+  $("crossCount").textContent = crosses + " 次交叉";
+  // 交叉最大间隔：0→首个交叉，之后取相邻交叉差，记录历史最大值（无新交叉则保持）
+  const gapEl = $("crossGap");
+  if (crossSecs.length) {
+    let maxGap = crossSecs[0];
+    for (let i = 1; i < crossSecs.length; i++) {
+      maxGap = Math.max(maxGap, crossSecs[i] - crossSecs[i - 1]);
+    }
+    gapEl.textContent = "最大间隔 " + maxGap.toFixed(0) + "s";
+  } else {
+    gapEl.textContent = "";
+  }
+  $("crossLast").textContent  = lastCrossAt !== null ? ("最近 " + lastCrossAt.toFixed(0) + "s") : "";
+  const sideEl = $("crossSide");
+  if (lastCrossSide) {
+    sideEl.textContent = lastCrossSide.toUpperCase();
+    sideEl.className = "cross-side " + lastCrossSide;
+  } else {
+    sideEl.textContent = "";
+    sideEl.className = "cross-side";
+  }
+
+  // 最高 ask：本场 Up/Down 两侧中出现的最高卖一价（谁高记谁）
+  const askEl = $("askHigh");
+  if (seriesAskHigh && seriesAskHigh.value) {
+    const s = String(seriesAskHigh.side || "").toLowerCase();
+    askEl.textContent = "最高 ask " + Number(seriesAskHigh.value).toFixed(2)
+      + " " + s.toUpperCase();
+    askEl.className = "cross-side " + s;
+  } else {
+    askEl.textContent = "";
+    askEl.className = "cross-side";
+  }
+
+  // 最低 ask：0 交叉期间 lead 方出现过的最低卖一价（首次交叉后冻结，供 0 交叉订单逻辑用）
+  const lowEl = $("askLow");
+  if (seriesAskLow && seriesAskLow.value) {
+    const s = String(seriesAskLow.side || "").toLowerCase();
+    lowEl.textContent = "最低 ask " + Number(seriesAskLow.value).toFixed(2)
+      + " " + s.toUpperCase();
+    lowEl.className = "cross-side " + s;
+  } else {
+    lowEl.textContent = "";
+    lowEl.className = "cross-side";
+  }
+
+  const last = points[points.length - 1];
+  $("seriesInfo").textContent = seriesSlug
+    ? seriesSlug.slice(-10) + " · " + points.length + " 点"
+      + (last ? " · Up " + last[1].toFixed(3) + " / Down "
+                + last[2].toFixed(3) : "")
+    : "等待盘口数据";
+}
+window.addEventListener("resize", () => drawSeries());
+
+/* ---------- Engine 模式控制 ---------- */
+let engineStatus = {mode: "", pid: 0, running: false, uptime: 0};
+
+function fmtUptime(s) {
+  if (s < 60) return s + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m" + (s % 60 ? (s % 60) + "s" : "");
+  return Math.floor(s / 3600) + "h" + Math.floor((s % 3600) / 60) + "m";
+}
+
+async function pollEngineMode() {
+  try {
+    const resp = await fetch("/api/mode", {cache: "no-store"});
+    if (!resp.ok) return;
+    engineStatus = await resp.json();
+  } catch (e) { return; }
+
+  // 更新状态灯 + 文字
+  const dot = $("engineDot"), text = $("engineText");
+  const brand = $("brandMode");
+  if (engineStatus.running) {
+    dot.className = "dot ok";
+    text.className = "up";
+    text.textContent = (engineStatus.test_mode
+      ? "🧪 DryX TEST（余额不足·纸面）"
+      : (engineStatus.mode === "live" ? "🔴 DryX Live" : "🟢 DryX Paper"))
+      + " · pid=" + engineStatus.pid + " · " + fmtUptime(engineStatus.uptime);
+  } else {
+    dot.className = "dot bad";
+    text.className = "down";
+    text.textContent = "未运行";
+  }
+  // brand badge 跟随
+  brand.textContent = engineStatus.test_mode
+    ? "TEST" : (engineStatus.mode === "live" ? "LIVE" : "PAPER");
+  brand.className = engineStatus.test_mode
+    ? "" : (engineStatus.mode === "live" ? "live" : "");
+  // mode 按钮高亮
+  $("modeLive").className = "engine-mode"
+    + (engineStatus.running && engineStatus.mode === "live" ? " active-live warn" : "");
+}
+
+async function switchMode(target) {
+  if (target !== "live") return;
+  const ok = confirm(
+    "⚠️ 即将启动 DryX LIVE 真实交易模式！\n\n" +
+    "• 会用真实资金下单到 Polymarket\n" +
+    "• 自动停止当前 DryX 纸面进程\n" +
+    "• 需要已配置 POLY_API_KEY 环境变量\n\n" +
+    "确认继续？"
+  );
+  if (!ok) return;
+
+  const btn = $("modeLive");
+  btn.disabled = true;
+  btn.textContent = "启动中...";
+  try {
+    const resp = await fetch("/api/mode", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action: "start", mode: "live"}),
+    });
+    const body = await resp.json();
+    if (!body.ok) {
+      alert("启动失败: " + (body.msg || "未知错误"));
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "DryX";
+    pollEngineMode();
+  }
+}
+
+async function stopEngine() {
+  if (!engineStatus.running) return;
+  const btn = $("engineStop");
+  btn.disabled = true;
+  btn.textContent = "停...";
+  try {
+    await fetch("/api/mode", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action: "stop"}),
+    });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "■ 停";
+    pollEngineMode();
+  }
+}
+
+/* ---------- 启动 ---------- */
+
+/* ---------- BTC 采集开关（独立进程，不影响交易） ---------- */
+let btcFeedOn = true;
+let _btcInflight = false;
+
+load();
+loadParams();
+loadSeries();
+loadBtcFeed();
+pollEngineMode();
+let PM_MAINT = false;
+
+async function pollPlatform() {
+  try {
+    const r = await fetch("/api/platform", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    applyPlatform(!!d.maintenance, d);
+  } catch (e) { /* 状态页不可达：保持原状态 */ }
+}
+
+function applyPlatform(on, d) {
+  const changed = (on !== PM_MAINT);
+  PM_MAINT = on;
+  window.__pmMaint = on;
+  const b = $("pmBanner");
+  if (!b) return;
+  if (!on) {
+    b.classList.add("hide");
+    if (changed) { load(); loadSeries(); loadBtcFeed(); }
+    return;
+  }
+  b.classList.remove("hide");
+  const nm = (d && d.name) ? d.name : "平台维护";
+  $("pmText").textContent = "Polymarket 维护中 · " + nm + " · 行情已暂停，仅显示 10 分钟内已核验 outcome";
+  if (changed || !$("pmOutcomes").childElementCount) loadOutcomes();
+}
+
+async function loadOutcomes() {
+  try {
+    const r = await fetch("/api/outcomes?limit=8", {cache: "no-store"});
+    const d = await r.json();
+    const box = $("pmOutcomes");
+    if (!box) return;
+    // 按 slug 去重（接口可能因缓存返回同一场多次），再按收盘时间从晚到早排列
+    const seen = {}, list = [];
+    (d.rows || []).forEach(function (x) {
+      if (!x.slug || seen[x.slug]) return;
+      seen[x.slug] = 1;
+      if (x.ts * 1000 <= Date.now()) list.push(x);
+    });
+    list.sort(function (a, b) { return b.ts - a.ts; });
+    box.innerHTML = "";
+    if (!list.length) {
+      box.innerHTML = '<span class="pm-chip">暂无已核验结果</span>';
+      return;
+    }
+    list.forEach(function (row) {
+      const sp = document.createElement("span");
+      sp.className = "pm-chip" + (row.winner === "Up" ? " up" : (row.winner === "Down" ? " down" : ""));
+      sp.textContent = (row.time || "") + " " + (row.winner || "未定");
+      sp.title = row.slug + (row.local ? "（本地记录 " + row.local + "）" : "");
+      box.appendChild(sp);
+    });
+  } catch (e) { /* 忽略 */ }
+}
+
+pollPlatform();
+setInterval(pollPlatform, 20000);
+setInterval(function () { if (PM_MAINT) loadOutcomes(); }, 30000);
+setInterval(function () { if (!PM_MAINT) load(); }, 2000);
+setInterval(function () { if (!PM_MAINT) loadSeries(); }, 2000);
+setInterval(function () { if (!PM_MAINT) loadBtcFeed(); }, 3000);
+setInterval(pollEngineMode, 2000);
+setInterval(pollDryXRisk, 3000);
+
+async function loadBtcFeed() {
+  if (_btcInflight) return;
+  _btcInflight = true;
+  try {
+    const r = await fetch("/api/btc_feed", {cache: "no-store"});
+    if (!r.ok) return;
+    const s = await r.json();
+    btcFeedOn = !!s.enabled;
+    $("btcToggle").textContent = s.enabled
+      ? (s.alive ? "BTC采集 运行中" : "BTC采集 待连接") : "BTC采集 已暂停";
+    $("btcToggle").style.opacity = s.enabled ? "1" : ".55";
+    $("btcReadout").textContent = (s.price != null && s.age != null && s.age < 30)
+      ? ("BTC " + Number(s.price).toFixed(0) + " · TWAP " + Number(s.twap).toFixed(0))
+        : "BTC --";
+  } catch (err) { /* 忽略网络抖动 */ }
+  finally { _btcInflight = false; }
+}
+
+$("btcToggle").addEventListener("click", async () => {
+  const btn = $("btcToggle");
+  btn.disabled = true;
+  try {
+    await fetch("/api/btc_feed", {
+      method: "POST", cache: "no-store",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({enabled: !btcFeedOn}),
+    });
+    await loadBtcFeed();
+  } catch (err) { /* 忽略 */ }
+  btn.disabled = false;
+});
+
+/* ---------- 反向拦截开关（上一场 winner 同向单被拦截） ---------- */
+$("reverseBlockToggle").addEventListener("click", async () => {
+  const btn = $("reverseBlockToggle");
+  const next = !btn.classList.contains("on");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/reverse_block", {
+      method: "POST", cache: "no-store",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({enabled: next}),
+    });
+    const j = await r.json();
+    if (j.status) renderReverseBlock(j.status);
+  } catch (err) { /* 忽略网络抖动 */ }
+  btn.disabled = false;
+});
+setInterval(() => {
+  $("clock").textContent = new Date().toLocaleTimeString("zh-CN", {hour12: false});
+}, 1000);
+
+/* ---------- DryX 风控状态 ---------- */
+let dryxRiskState = {date: "", today_cost: 0, today_pnl: 0, today_loss: 0, limit_usd: 50, trades: 0, tripped: false, progress_pct: 0};
+async function pollDryXRisk() {
+  try {
+    const resp = await fetch("/api/risk", {cache: "no-store"});
+    if (!resp.ok) return;
+    dryxRiskState = await resp.json();
+  } catch (e) { return; }
+
+  const el = $("dryxRisk");
+  // 只在 DryX 运行时显示
+  if (!engineStatus.running || engineStatus.mode !== "live") {
+    el.className = "dryx-risk";  // 没有 .show → display:none
+    return;
+  }
+  el.classList.add("show");
+
+  // 状态分级
+  const pct = dryxRiskState.progress_pct || 0;
+  const tripped = dryxRiskState.tripped;
+  let cls = "dryx-risk show";
+  if (tripped) cls += " trip";
+  else if (pct >= 80) cls += " warn";
+  else cls += " ok";
+  el.className = cls;
+
+  // 文字（口径：当日已实现亏损）
+  const loss = (dryxRiskState.today_loss != null
+    ? dryxRiskState.today_loss
+    : Math.max(0, -(dryxRiskState.today_pnl || 0))).toFixed(2);
+  const limit = (dryxRiskState.limit_usd || 20).toFixed(2);
+  const trades = dryxRiskState.trades || 0;
+  let text;
+  if (tripped) {
+    text = `⛔ 亏损 $${loss}/$${limit} · 仅观测`;
+  } else {
+    text = `DryX 亏损 $${loss}/$${limit} · ${trades}单 · ${pct.toFixed(0)}%`;
+  }
+  $("riskText").textContent = text;
+
+  // 进度条
+  $("riskBar").style.width = Math.min(100, pct) + "%";
+}
+
+/* ---------- 启动 ---------- */
+$("modeLive").addEventListener("click", () => switchMode("live"));
+$("engineStop").addEventListener("click", stopEngine);
+</script>
+<script>
+/* ---------- 预测卡片（XGBoost v4 实时快照） ---------- */
+(function(){
+  function fmtUsd(v){
+    if (v == null || isNaN(v)) return '--';
+    return '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function set(id, txt, color){
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = txt;
+    el.style.color = color || '';
+  }
+  function renderAccuracy(acc){
+    if (!acc || !acc.n){
+      set('prHit', '--', 'var(--muted)');
+      return;
+    }
+    var rate = (acc.rate != null) ? acc.rate : 0;
+    var col = rate >= 55 ? 'var(--green)' : (rate >= 50 ? 'var(--amber)' : 'var(--red)');
+    var txt = rate.toFixed(1) + '%  ' + acc.hit + '/' + acc.n;
+    if (acc.mae_bps != null) txt += '  ±' + Number(acc.mae_bps).toFixed(1) + 'bp';
+    set('prHit', txt, col);
+  }
+  var PRED_SNAP = null;
+  function setPredGate(j){
+    var el = document.getElementById('prGate');
+    if (!el) return;
+    if (!j || j.phase !== 'ready'){ el.className = 'pr-gate'; el.textContent = ''; return; }
+    var ok = !!j.should_trade;
+    var txt = ok ? 'TRADE' : ('SKIP' + (j.rejection_reason ? ' · ' + j.rejection_reason : ''));
+    el.className = 'pr-gate show ' + (ok ? 'trade' : 'skip');
+    el.textContent = txt;
+    el.title = '模型门控：' + (j.gate_decision || (ok ? 'TRADE' : 'SKIP'))
+      + (j.rejection_reason ? '（原因：' + j.rejection_reason + '）' : '');
+  }
+  function setPredBps(j){
+    var el = document.getElementById('prBps');
+    if (!el) return;
+    if (!j || j.phase !== 'ready' || j.pred_bps == null){
+      el.textContent = '--';
+      return;
+    }
+    var bps = Number(j.pred_bps);
+    el.textContent = (bps >= 0 ? '+' : '') + bps.toFixed(2) + ' bp';
+  }
+  function renderEarlyPreds(list, open){
+    var box = document.getElementById('earlyPredList');
+    var info = document.getElementById('epInfo');
+    if (!box) return;
+    if (!list || !list.length){
+      box.innerHTML = '<div class="ep-empty">等待 60s 后开始（每 10s 一条，290s 停）</div>';
+      if (info) info.textContent = '0 条';
+      return;
+    }
+    box.innerHTML = list.map(function(it){
+      var pr = Number(it.pred_price);
+      var hasOpen = (open != null && !isNaN(open) && open > 0);
+      var col = hasOpen ? (pr >= open ? 'var(--green)' : 'var(--red)') : 'var(--text)';
+      var pct = hasOpen ? (pr / open - 1) * 100 : null;
+      var pctCol = pct == null ? 'var(--muted)' : (pct >= 0 ? 'var(--green)' : 'var(--red)');
+      var pctTxt = pct == null ? '--' : ((pct >= 0 ? '+' : '') + pct.toFixed(3) + '%');
+      var gateOk = String(it.gate).toUpperCase() === 'TRADE';
+      var gateTxt = gateOk ? 'TRADE' : (String(it.gate || 'SKIP') + (it.reason ? ' · ' + it.reason : ''));
+      var tip = it.offset_s + 's 预测 → 300s 目标价 ' + fmtUsd(pr)
+        + '（较开盘 ' + pctTxt + '） · 模型门控 ' + gateTxt;
+      return '<div class="ep-item" title="' + escTxt(tip) + '">'
+        + '<span class="ep-t">' + escTxt(it.offset_s) + 's</span>'
+        + '<span class="ep-p" style="color:' + col + '">' + fmtUsd(pr) + '</span>'
+        + '<span class="ep-d" style="color:' + pctCol + '">' + escTxt(pctTxt) + '</span>'
+        + '<span class="ep-g ' + (gateOk ? 'trade' : 'skip') + '">' + escTxt(gateTxt) + '</span>'
+        + '</div>';
+    }).join('');
+    if (info) info.textContent = list.length + ' 条';
+  }
+  function renderPredict(j){
+    PRED_SNAP = j;
+    var open = (j && j.open_price != null && !isNaN(j.open_price)) ? Number(j.open_price)
+      : ((window.__predOpen != null && !isNaN(window.__predOpen)) ? Number(window.__predOpen) : null);
+    set('prOpen', fmtUsd(open), 'var(--text)');
+    renderEarlyPreds(j && j.early, open);
+    renderAccuracy(j && j.accuracy);
+    if (isPredModalOpen()) renderPredModal();
+
+    if (!j || j.ok === false){
+      set('prP150', '--', 'var(--muted)');
+      set('prDelta', '--', 'var(--muted)');
+      set('prView', '--', 'var(--muted)');
+      setPredBps(null); setPredGate(null);
+      set('prAge', (j && j.msg) ? j.msg : '无数据');
+      set('prNote', 'XGBoost v4 · 预测进程未运行', 'var(--muted)');
+      return;
+    }
+    // 开场 150s 内：等待本场唯一一次预测
+    if (j.phase === 'wait'){
+      set('prP150', '--', 'var(--muted)');
+      set('prDelta', '--', 'var(--muted)');
+      set('prView', '--', 'var(--muted)');
+      setPredBps(null); setPredGate(null);
+      set('prAge', '开盘 ' + (j.wait_s != null ? j.wait_s : '--') + 's 后预测');
+      set('prNote', 't=150s 取一次模型预测 → 本场 t=300s 价格', 'var(--muted)');
+      return;
+    }
+    if (j.phase === 'pending'){
+      set('prP150', '--', 'var(--muted)');
+      set('prDelta', '--', 'var(--muted)');
+      set('prView', '--', 'var(--muted)');
+      setPredBps(null); setPredGate(null);
+      set('prAge', '取预测中…');
+      set('prNote', '已过 150s，等待模型下一次输出', 'var(--muted)');
+      return;
+    }
+    var p150 = (j.pred_price_150s != null) ? Number(j.pred_price_150s) : null;
+    var col = (j.view === 'long') ? 'var(--green)'
+      : (j.view === 'short' ? 'var(--red)' : 'var(--amber)');
+    set('prP150', fmtUsd(p150), col);
+    if (j.delta_pct == null){
+      set('prDelta', '--', 'var(--muted)');
+    } else {
+      var pct = Number(j.delta_pct);
+      set('prDelta', (pct >= 0 ? '+' : '') + pct.toFixed(3) + '%', col);
+    }
+    setPredBps(j);
+    if (j.view === 'long'){
+      set('prView', '看多', 'var(--green)');
+    } else if (j.view === 'short'){
+      set('prView', '看空', 'var(--red)');
+    } else {
+      set('prView', '--', 'var(--muted)');
+    }
+    setPredGate(j);
+    set('prAge', '预测于 ' + (j.pred_at || '--'));
+    set('prNote', '锚点 ' + fmtUsd(j.price_at_pred) + ' · 5m 原值 ' + fmtUsd(j.pred_price_5m),
+        'var(--muted)');
+  }
+  /* ---------- 预测计算过程浮窗（点「详情」打开） ---------- */
+  function num(v){ return (v == null || isNaN(v)) ? null : Number(v); }
+  function escTxt(s){
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
+    });
+  }
+  function predStep(k, vHtml, note){
+    return '<div class="pred-step"><div class="k">' + escTxt(k) + '</div><div class="v">'
+      + vHtml + (note ? '<em>' + note + '</em>' : '') + '</div></div>';
+  }
+  function isPredModalOpen(){
+    var m = document.getElementById('predModal');
+    return !!m && !m.classList.contains('hidden');
+  }
+  function renderPredModal(){
+    var j = PRED_SNAP;
+    var box = document.getElementById('predModalBody');
+    var sub = document.getElementById('predModalSub');
+    if (!box) return;
+    if (!j || j.ok === false){
+      box.innerHTML = predStep('状态', '预测进程无数据（yuce_live.json 未更新）');
+      if (sub) sub.textContent = '暂无数据';
+      return;
+    }
+    if (j.phase === 'wait' || j.phase === 'pending'){
+      var tip = (j.phase === 'wait')
+        ? ('本场还没到 150s，约 ' + (j.wait_s != null ? j.wait_s : '--') + 's 后取预测')
+        : '已过 150s，正在等模型下一次输出（每 10s 一次）';
+      box.innerHTML = predStep('状态', escTxt(tip));
+      if (sub) sub.textContent = '本场预测尚未产生';
+      return;
+    }
+    var open = num(j.open_price), p150 = num(j.pred_price_150s),
+        anchor = num(j.price_at_pred), lr = num(j.pred_log_return),
+        gap = num(j.pred_gap_usd), dpct = num(j.delta_pct),
+        acc = j.accuracy || {};
+    var isLong = j.view === 'long';
+    var viewTxt = isLong
+      ? '<b class="u">看多（买 Up）</b>' : '<b class="d">看空（买 Down）</b>';
+    var gapTxt = (gap == null) ? '--'
+      : ((gap >= 0 ? '+' : '') + gap.toFixed(2) + ' 美元'
+         + (dpct == null ? '' : '（' + (dpct >= 0 ? '+' : '') + dpct.toFixed(3) + '%）'));
+    var lrTxt = (lr == null) ? '--' : ((lr * 10000).toFixed(2) + ' bp');
+    var formula = (anchor == null || lr == null || p150 == null) ? ''
+      : (fmtUsd(anchor) + ' × e^(' + lr.toFixed(6) + ' × 0.5) = ' + fmtUsd(p150));
+    var gateTxt = j.should_trade
+      ? '<b class="u">TRADE（模型认为可交易）</b>'
+      : '<b class="d">SKIP</b>' + (j.rejection_reason ? ' · ' + escTxt(j.rejection_reason) : '');
+    var accTxt = acc.n
+      ? ((acc.rate != null ? acc.rate.toFixed(1) + '%' : '--') + '（' + acc.hit + '/' + acc.n + '）')
+      : '--';
+
+    if (sub) sub.textContent = '锚点 ' + (j.pred_at || '--') + ' · 本场只锁定一次';
+    box.innerHTML =
+      predStep('① 开盘目标价', fmtUsd(open),
+               '场次起点后第一条 BTC 采集价（TWAP）：「价格轨迹」与本卡片同源') +
+      predStep('② 预测取点', escTxt(j.pred_at || '--')
+               + (j.pred_offset_s != null ? ' · t=' + Number(j.pred_offset_s).toFixed(1) + 's' : ''),
+               'XGBoost v4 每 10s 输出一次；本场只取 t≥150s 的第一条，之后不再更换') +
+      predStep('③ 当时 BTC 价', fmtUsd(anchor), '模型在这一刻的价格锚点（不是开盘价）') +
+      predStep('④ 模型原始输出', lrTxt,
+               '模型视界是 300s 的对数收益；本场只剩余约 150s，需要按时间线性折算') +
+      predStep('⑤ 折算到 150s', fmtUsd(p150), escTxt(formula)) +
+      predStep('⑥ 与开盘价比较', escTxt(gapTxt), '预测价 − 开盘目标价') +
+      predStep('⑦ 方向结论', viewTxt,
+               '折算价 ≥ 开盘目标价 → 看多买 Up；低于 → 看空买 Down') +
+      predStep('⑧ 档位与动作',
+               escTxt(j.tier_label || '--') + ' → ' + escTxt(j.action_label || '--'),
+               '方向取 ⑦，价格由 ⑥ 的幅度决定（幅度越小挂得越便宜）；挂价不高于该侧 ask−0.01') +
+      predStep('⑨ 模型自评', gateTxt,
+               '模型自身的交易门槛，与下单规则相互独立') +
+      predStep('⑩ 历史方向命中', escTxt(accTxt),
+               '每场 t=150s 预测方向对比该场真实赢家（结算 winner）');
+  }
+  function openPredModal(){
+    renderPredModal();
+    var m = document.getElementById('predModal');
+    if (m) m.classList.remove('hidden');
+  }
+  function closePredModal(){
+    var m = document.getElementById('predModal');
+    if (m) m.classList.add('hidden');
+  }
+  (function(){
+    var btn = document.getElementById('prDetail');
+    if (btn) btn.addEventListener('click', openPredModal);
+    var close = document.getElementById('predModalClose');
+    if (close) close.addEventListener('click', closePredModal);
+    var modal = document.getElementById('predModal');
+    if (modal) modal.addEventListener('click', function(ev){
+      if (ev.target === modal) closePredModal();
+    });
+    document.addEventListener('keydown', function(ev){
+      if (ev.key === 'Escape') closePredModal();
+    });
+  })();
+
+  function loadPredict(){
+    fetch('/api/predict', {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(renderPredict)
+      .catch(function(){});
+  }
+  loadPredict();
+  setInterval(loadPredict, 5000);
+})();
+</script>
+<script>
+/* 规则连赢/连输面板折叠 */
+(function(){
+  var btn = document.getElementById('rsToggle');
+  if (!btn) return;
+  btn.addEventListener('click', function(){
+    var panel = this.closest('.rule-streak-panel');
+    panel.classList.toggle('collapsed');
+    this.textContent = panel.classList.contains('collapsed') ? '+' : '\u2013';
+  });
+})();
+</script>
+</body>
+</html>
